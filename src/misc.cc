@@ -25,8 +25,10 @@ HRESULT WINAPI ww_RegisterApplicationRestart(PCWSTR pwzCommandline, DWORD dwFlag
   if (const auto system_fn = WW_TRYFUNC(::winwrap::Module::hKernel32, RegisterApplicationRestart)) {
     return system_fn(pwzCommandline, dwFlags);
   }
-  UNREFERENCED_PARAMETER(pwzCommandline);
   UNREFERENCED_PARAMETER(dwFlags);
+  if (pwzCommandline == nullptr) {
+    return E_POINTER;
+  }
   return E_NOTIMPL;
 }
 
