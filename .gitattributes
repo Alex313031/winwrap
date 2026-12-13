@@ -17,6 +17,8 @@
 *.py text eol=lf
 *.gn text eol=lf
 *.gni text eol=lf
+*.gyp text eol=lf
+*.gypi text eol=lf
 *.mak text eol=lf
 
 # Keep scripts correct
