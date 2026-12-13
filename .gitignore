@@ -24,8 +24,10 @@ build.log
 *.exp
 *.obj
 *.o
+*.lo
 *.a
 *.res
 *.pdb
+*.stamp
 *.ilk
 out/
