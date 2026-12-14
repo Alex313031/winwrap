@@ -58,6 +58,7 @@
 #endif // WINWRAP_DLL
 // clang-format on
 
+#include <stddef.h> // offsetof, size_t
 #include <stdlib.h> // wcstoul
 
 #include <cstdint> // uint32_t, uint64_t

@@ -76,6 +76,12 @@ functions together, which therefore only defer from Windows 7 (Vista has no
 | `Shell_NotifyIconW` | shell32 | Vista (the structure size) | In every shell32, but XP's refuses the `NOTIFYICONDATAW` size Vista introduced, which is what a current SDK compiles in. Cut down to the size XP knows, with Vista's flags dropped. Without it no tray icon appears at all |
 | `Shell_NotifyIconGetRect` | shell32 | Windows 7 | The notification area's rectangle, not the icon's own -- see INCOMPLETE_FUNCS.md |
 | `TaskDialogIndirect` | comctl32 (version 6) | Vista | A modal dialog built from user32's own controls: caption, icon, heading and body text, common and custom buttons, command links, radio buttons, the checkbox, the callback. Without it every Electron message box is a delay-load failure on XP. No progress bar, expander or hyperlinks -- see INCOMPLETE_FUNCS.md |
+| `DrawThemeTextEx` | uxtheme | Vista | `DrawThemeText` when no option needs more; otherwise the theme's font and the caller's or the theme's colour, drawn with `DrawTextW`. Measuring too. The effect options are not drawn |
+| `GetThemeTransitionDuration` | uxtheme | Vista | Fails as for a property the theme does not define, and sets the duration to zero; XP's themes have no transitions |
+| `BeginBufferedAnimation` | uxtheme | Vista | Always null, with both DCs cleared, which is the caller's cue to draw directly; nothing animates on XP |
+| `EndBufferedAnimation` | uxtheme | Vista | Always `E_HANDLE`; no buffer was ever issued |
+| `BufferedPaintRenderAnimation` | uxtheme | Vista | Always `FALSE`: no animation is in progress |
+| `BufferedPaintStopAllAnimations` | uxtheme | Vista | `S_OK`; nothing is animating |
 | `SHGetKnownFolderPath` | shell32 | Vista | The 44 folder IDs that have a CSIDL (46 on x64), through `SHGetFolderPathW`. Folders Vista introduced fail with `ERROR_FILE_NOT_FOUND`. Loads shell32 and ole32 -- see INCOMPLETE_FUNCS.md |
 | `ConvertInterfaceIndexToLuid` | iphlpapi | Vista | `GetIfEntry` for the interface's type; the index stands in for the LUID's own number, XP having no LUIDs. Loads iphlpapi -- see INCOMPLETE_FUNCS.md |
 | `ConvertInterfaceLuidToNameW` | iphlpapi | Vista | Formats `<type>_<number>` the way Windows does, `iftype<N>_<number>` for a type without a name. With the one above, this is libuv's `uv_if_indextoname()` |

@@ -66,8 +66,6 @@
 // so two threads opening their first dialogs together both end up with a
 // complete one and no lock is involved.
 
-#include <stddef.h> // offsetof
-
 #include "dispatch.h"
 #include "public/winwrap_public.h" // GetRealNTVersion
 #include "winwrap.h"

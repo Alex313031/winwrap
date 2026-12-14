@@ -182,7 +182,8 @@ SOURCES := \
 	thread_pool \
 	threads \
 	tick_count \
-	timezone
+	timezone \
+	uxtheme
 
 OBJECTS := $(SOURCES:%=$(OBJDIR)/%.o)
 

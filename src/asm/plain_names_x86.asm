@@ -110,6 +110,12 @@ EXTERN _ww_SHGetKnownFolderPath@16 : PROC
 EXTERN _ww_Shell_NotifyIconW@8 : PROC
 EXTERN _ww_Shell_NotifyIconGetRect@8 : PROC
 EXTERN _ww_TaskDialogIndirect@16 : PROC
+EXTERN _ww_DrawThemeTextEx@36 : PROC
+EXTERN _ww_GetThemeTransitionDuration@24 : PROC
+EXTERN _ww_BeginBufferedAnimation@32 : PROC
+EXTERN _ww_EndBufferedAnimation@8 : PROC
+EXTERN _ww_BufferedPaintRenderAnimation@8 : PROC
+EXTERN _ww_BufferedPaintStopAllAnimations@4 : PROC
 EXTERN _ww_ConvertInterfaceIndexToLuid@8 : PROC
 EXTERN _ww_ConvertInterfaceLuidToNameW@12 : PROC
 EXTERN _ww_SymGetSearchPathW@12 : PROC
@@ -435,6 +441,30 @@ PUBLIC _TaskDialogIndirect@16
 _TaskDialogIndirect@16 PROC
     jmp _ww_TaskDialogIndirect@16
 _TaskDialogIndirect@16 ENDP
+PUBLIC _DrawThemeTextEx@36
+_DrawThemeTextEx@36 PROC
+    jmp _ww_DrawThemeTextEx@36
+_DrawThemeTextEx@36 ENDP
+PUBLIC _GetThemeTransitionDuration@24
+_GetThemeTransitionDuration@24 PROC
+    jmp _ww_GetThemeTransitionDuration@24
+_GetThemeTransitionDuration@24 ENDP
+PUBLIC _BeginBufferedAnimation@32
+_BeginBufferedAnimation@32 PROC
+    jmp _ww_BeginBufferedAnimation@32
+_BeginBufferedAnimation@32 ENDP
+PUBLIC _EndBufferedAnimation@8
+_EndBufferedAnimation@8 PROC
+    jmp _ww_EndBufferedAnimation@8
+_EndBufferedAnimation@8 ENDP
+PUBLIC _BufferedPaintRenderAnimation@8
+_BufferedPaintRenderAnimation@8 PROC
+    jmp _ww_BufferedPaintRenderAnimation@8
+_BufferedPaintRenderAnimation@8 ENDP
+PUBLIC _BufferedPaintStopAllAnimations@4
+_BufferedPaintStopAllAnimations@4 PROC
+    jmp _ww_BufferedPaintStopAllAnimations@4
+_BufferedPaintStopAllAnimations@4 ENDP
 PUBLIC _ConvertInterfaceIndexToLuid@8
 _ConvertInterfaceIndexToLuid@8 PROC
     jmp _ww_ConvertInterfaceIndexToLuid@8

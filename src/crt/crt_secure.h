@@ -34,7 +34,6 @@
 
  #include <errno.h>  // errno_t, EINVAL, ERANGE, STRUNCATE
  #include <stdarg.h> // va_list
- #include <stddef.h> // size_t
 
 extern "C" {
 

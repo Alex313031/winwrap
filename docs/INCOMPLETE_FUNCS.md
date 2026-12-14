@@ -443,6 +443,30 @@ process with no version 6 manifest a bare name is searched for beside the
 executable first, as it was for the thunk. Before Vista no lookup is made at
 all, since no comctl32 there has the function.
 
+### `DrawThemeTextEx`: the text, without the effects
+
+XP has visual styles and `DrawThemeText`, and that is what this is whenever
+the options ask for nothing `DrawThemeText` cannot do: the theme draws the
+text itself, in its own font and colour.
+
+A colour of the caller's (`DTT_TEXTCOLOR`), a colour or font property
+(`DTT_COLORPROP`, `DTT_FONTPROP`) or a measurement (`DTT_CALCRECT`) is beyond
+`DrawThemeText`, so for those the theme is asked for the font and the colour
+and the text is drawn, or measured, with `DrawTextW`. Two things follow. A
+shadow the theme defines for that part is not drawn on this path. And the
+measurement is `DrawTextW`'s for that font, which may differ by a pixel from
+what a later Windows reports.
+
+Not drawn on either path: borders, shadows and glow asked for through the
+options (`DTT_BORDERSIZE`, `DTT_BORDERCOLOR`, `DTT_SHADOWTYPE`,
+`DTT_SHADOWCOLOR`, `DTT_SHADOWOFFSET`, `DTT_GLOWSIZE`). `DTT_COMPOSITED` and
+`DTT_APPLYOVERLAY` are ignored, and a `DTT_CALLBACK` function is not called.
+The text itself is drawn in every case, and the call succeeds.
+
+The error for a null theme is `E_HANDLE`, and for a null DC, text or
+rectangle `E_INVALIDARG`. Those are reasonable codes and not ones checked
+against the real function, which a caller should not depend on either way.
+
 ### `GetCurrentProcessorNumber`: a hint
 
 Derived from the CPUID initial APIC ID. It can be stale the moment it is
@@ -684,6 +708,8 @@ about.
 | `SetProcessDPIAware` | Returns `TRUE`. XP has no DPI virtualisation to opt out of, so the process is already in the state the call asks for. |
 | `SetFileCompletionNotificationModes` with `FILE_SKIP_SET_EVENT_ON_HANDLE` alone | Returns `TRUE`. The flag only suppresses signalling the handle's own event; a caller that gets the signalling it asked to skip is not harmed by it. c-ares requests this flag by itself and treats failure as fatal to its whole event backend. |
 | `SetCurrentProcessExplicitAppUserModelID` | Accepts and discards the ID, but rejects a null one with `E_INVALIDARG`, as the real function does. Vista has no AppUserModelID concept to store it in. |
+| `BufferedPaintStopAllAnimations` | Returns `S_OK`. Nothing in the window is animating, since nothing ever starts; see the buffered animation entry below. |
+| `BufferedPaintRenderAnimation` | Returns `FALSE`, which is the real function's answer for a window with no animation in progress, and so tells the caller to paint. |
 | `GetCurrentProcessExplicitAppUserModelID` | Reports that no ID is set, and clears the out parameter. Callers free it unconditionally, so leaving it untouched would be a crash. |
 
 ---
@@ -700,6 +726,9 @@ No emulation is possible. Each returns the error its callers already test for.
 | `EventUnregister` | `ERROR_INVALID_HANDLE` | `EventRegister` is the only source of handles and on such a Windows it has never issued one. |
 | `EventSetInformation` | `ERROR_NOT_SUPPORTED` | The same missing provider model, two Windows later: this arrived in Windows 8, so Vista and Windows 7 both have `EventRegister` and `EventWriteTransfer` and lack only this. Not `ERROR_INVALID_HANDLE`, because that reasoning does not carry here -- a Vista or 7 caller may be holding a perfectly good `REGHANDLE`, and calling it invalid would be a lie about the one thing it could check. What is true on all three is that the system cannot set provider information, and the real function already answers `ERROR_NOT_SUPPORTED` for an `InformationClass` it does not recognise. |
 | `EventWriteTransfer` | `ERROR_INVALID_HANDLE` | XP's ETW is the classic provider model only -- `RegisterTraceGuids` and `TraceEvent`. A manifest provider is described by a manifest the system must already know about, and there is nothing on XP for its events to be written into. `ERROR_INVALID_HANDLE` rather than `ERROR_NOT_SUPPORTED` because the `REGHANDLE` really is invalid: `EventRegister` always fails there, so nothing can ever have produced a valid one, and that is the condition the real function reports this way. |
+| `BeginBufferedAnimation` | Null, and both DCs cleared | XP has no engine that fades a control between two states, and winwrap builds none. Null is the failure every caller already handles by drawing the control directly, so a control changes state at once, as XP's own do. |
+| `EndBufferedAnimation` | `E_HANDLE` | `BeginBufferedAnimation` is the only source of buffers and here it has never issued one. |
+| `GetThemeTransitionDuration` | `HRESULT_FROM_WIN32(ERROR_NOT_FOUND)`, duration set to 0 | XP's themes define no transition durations. The code is the one uxtheme gives for a property a theme lacks; the zero is for callers that read the duration without checking. |
 | `RegisterApplicationRestart` | `E_NOTIMPL` | XP has no Restart Manager. |
 | `UnregisterApplicationRestart` | `E_NOTIMPL` | To agree with its other half. |
 | `GetApplicationRestartSettings` | `E_NOTIMPL` | To agree with the two above. The real function reports a process that never registered as `HRESULT_FROM_WIN32(ERROR_NOT_FOUND)`; a caller that tests for that exact code takes its error path instead. |

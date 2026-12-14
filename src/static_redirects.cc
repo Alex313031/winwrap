@@ -321,6 +321,17 @@ WINWRAP_REDIRECT(Shell_NotifyIconGetRect, 8);
 // the symbol a call site references is still this one. Four pointers.
 WINWRAP_REDIRECT(TaskDialogIndirect, 16);
 
+// uxtheme, which XP has, without this. Nine arguments of four bytes each: a
+// theme handle, a DC, two ints, a pointer, an int, a DWORD and two pointers.
+WINWRAP_REDIRECT(DrawThemeTextEx, 36);
+// The buffered animation five, every argument four bytes: 6, 8, 2, 2 and 1
+// of them.
+WINWRAP_REDIRECT(GetThemeTransitionDuration, 24);
+WINWRAP_REDIRECT(BeginBufferedAnimation, 32);
+WINWRAP_REDIRECT(EndBufferedAnimation, 8);
+WINWRAP_REDIRECT(BufferedPaintRenderAnimation, 8);
+WINWRAP_REDIRECT(BufferedPaintStopAllAnimations, 4);
+
 // iphlpapi, delay-imported by node as shell32 is. 8 and 12: an index and a
 // pointer, then two pointers and a SIZE_T.
 WINWRAP_REDIRECT(ConvertInterfaceIndexToLuid, 8);

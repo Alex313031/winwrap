@@ -4184,6 +4184,204 @@ namespace {
     return process_list(pids, ARRAYSIZE(pids)) == 1;
   }
 
+  // --- Visual styles ---------------------------------------------------------
+
+  // A function of a DLL this test does not link, typed from its declaration.
+  // uxtheme and gdi32 are wanted by one test and no build lists them.
+#define FROM_DLL(dll, name)            \
+  reinterpret_cast<decltype(&::name)>( \
+      reinterpret_cast<void*>(::GetProcAddress(::LoadLibraryW(dll), #name)))
+
+  void TestDrawThemeTextEx() {
+    std::wcout << L"  DrawThemeTextEx" << std::endl;
+
+    const auto open_theme  = FROM_DLL(L"uxtheme.dll", OpenThemeData);
+    const auto close_theme = FROM_DLL(L"uxtheme.dll", CloseThemeData);
+    const auto create_dc   = FROM_DLL(L"gdi32.dll", CreateCompatibleDC);
+    const auto create_dib  = FROM_DLL(L"gdi32.dll", CreateDIBSection);
+    const auto select      = FROM_DLL(L"gdi32.dll", SelectObject);
+    const auto delete_obj  = FROM_DLL(L"gdi32.dll", DeleteObject);
+    const auto delete_dc   = FROM_DLL(L"gdi32.dll", DeleteDC);
+    if (!open_theme || !close_theme || !create_dc || !create_dib || !select || !delete_obj ||
+        !delete_dc) {
+      std::wcout << L"    uxtheme.dll or gdi32.dll could not be used; skipped" << std::endl;
+      return;
+    }
+
+    // A null theme is refused before anything else is looked at.
+    {
+      RECT rect       = {0, 0, 10, 10};
+      DTTOPTS options = {};
+      options.dwSize  = sizeof(options);
+      const HRESULT hr =
+          ::DrawThemeTextEx(nullptr, nullptr, 1, 1, L"x", -1, DT_LEFT, &rect, &options);
+      CHECK(FAILED(hr), L"a null theme handle was accepted (" << Hex(hr) << L")");
+    }
+
+    // The checkbox part of the button class: a part every visual style has,
+    // and one whose text programs draw themselves.
+    constexpr int kCheckBox        = 3; // BP_CHECKBOX
+    constexpr int kUncheckedNormal = 1; // CBS_UNCHECKEDNORMAL
+    const HTHEME theme             = open_theme(nullptr, L"BUTTON");
+    if (!theme) {
+      std::wcout << L"    no visual style is active (classic theme); nothing to draw with"
+                 << std::endl;
+      return;
+    }
+
+    // A white bitmap whose pixels can be read back directly.
+    constexpr int kWidth         = 200;
+    constexpr int kHeight        = 40;
+    BITMAPINFO info              = {};
+    info.bmiHeader.biSize        = sizeof(info.bmiHeader);
+    info.bmiHeader.biWidth       = kWidth;
+    info.bmiHeader.biHeight      = -kHeight;
+    info.bmiHeader.biPlanes      = 1;
+    info.bmiHeader.biBitCount    = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    DWORD* pixels                = nullptr;
+    const HDC dc                 = create_dc(nullptr);
+    const HBITMAP bitmap =
+        dc ? create_dib(dc, &info, DIB_RGB_COLORS, reinterpret_cast<void**>(&pixels), nullptr, 0)
+           : nullptr;
+    if (!dc || !bitmap || !pixels) {
+      CHECK(false, L"could not make a bitmap to draw on");
+    } else {
+      const HGDIOBJ previous = select(dc, bitmap);
+      const auto clear       = [&]() {
+        for (int i = 0; i < kWidth * kHeight; ++i) {
+          pixels[i] = 0x00FFFFFF;
+        }
+      };
+      // How many pixels are clearly of one colour and how many are dark:
+      // text drawn in pure red leaves the first and none of the second,
+      // however its edges are smoothed.
+      const auto count = [&](int* red, int* dark) {
+        *red = *dark = 0;
+        for (int i = 0; i < kWidth * kHeight; ++i) {
+          const int r = (pixels[i] >> 16) & 0xFF, g = (pixels[i] >> 8) & 0xFF, b = pixels[i] & 0xFF;
+          if (r > 200 && g < 90 && b < 90) {
+            ++*red;
+          }
+          if (r < 90 && g < 90 && b < 90) {
+            ++*dark;
+          }
+        }
+      };
+
+      // The caller's colour, which is what DrawThemeText cannot do.
+      clear();
+      RECT rect       = {4, 4, kWidth - 4, kHeight - 4};
+      DTTOPTS options = {};
+      options.dwSize  = sizeof(options);
+      options.dwFlags = DTT_TEXTCOLOR;
+      options.crText  = RGB(255, 0, 0);
+      HRESULT hr      = ::DrawThemeTextEx(theme, dc, kCheckBox, kUncheckedNormal, L"WWWWWW", -1,
+                                          DT_LEFT | DT_SINGLELINE, &rect, &options);
+      int red = 0, dark = 0;
+      count(&red, &dark);
+      CHECK(SUCCEEDED(hr), L"drawing in a given colour failed (" << Hex(hr) << L")");
+      CHECK(red > 20 && dark == 0,
+            L"text drawn in red left " << red << L" red pixels and " << dark << L" dark ones");
+      CHECK(rect.right == kWidth - 4 && rect.bottom == kHeight - 4,
+            L"the rectangle was changed by a call that was not measuring");
+
+      // No options: the theme's own colour, so something is drawn and it is
+      // not red.
+      clear();
+      options.dwFlags = 0;
+      hr              = ::DrawThemeTextEx(theme, dc, kCheckBox, kUncheckedNormal, L"WWWWWW", -1,
+                                          DT_LEFT | DT_SINGLELINE, &rect, &options);
+      int changed     = 0;
+      for (int i = 0; i < kWidth * kHeight; ++i) {
+        changed += (pixels[i] & 0x00FFFFFF) != 0x00FFFFFF;
+      }
+      count(&red, &dark);
+      CHECK(SUCCEEDED(hr) && changed > 20 && red == 0,
+            L"drawing with no options returned " << Hex(hr) << L", changed " << changed
+                                                 << L" pixels, " << red << L" of them red");
+
+      // Measuring: the rectangle comes back as the text's, nothing is drawn,
+      // and longer text is wider.
+      clear();
+      options.dwFlags = DTT_CALCRECT;
+      RECT narrow     = {0, 0, kWidth, kHeight};
+      hr              = ::DrawThemeTextEx(theme, dc, kCheckBox, kUncheckedNormal, L"WW", -1,
+                                          DT_LEFT | DT_SINGLELINE | DT_CALCRECT, &narrow, &options);
+      RECT wide       = {0, 0, kWidth, kHeight};
+      const HRESULT hr_wide =
+          ::DrawThemeTextEx(theme, dc, kCheckBox, kUncheckedNormal, L"WWWWWW", -1,
+                            DT_LEFT | DT_SINGLELINE | DT_CALCRECT, &wide, &options);
+      changed = 0;
+      for (int i = 0; i < kWidth * kHeight; ++i) {
+        changed += (pixels[i] & 0x00FFFFFF) != 0x00FFFFFF;
+      }
+      CHECK(SUCCEEDED(hr) && SUCCEEDED(hr_wide),
+            L"measuring failed (" << Hex(hr) << L", " << Hex(hr_wide) << L")");
+      CHECK(narrow.right > 0 && narrow.right < wide.right && wide.right < kWidth &&
+                narrow.bottom > 0 && narrow.bottom < kHeight,
+            L"measuring gave " << narrow.right << L"x" << narrow.bottom
+                               << L" for two characters and " << wide.right << L"x" << wide.bottom
+                               << L" for six");
+      CHECK(changed == 0, L"measuring drew " << changed << L" pixels");
+
+      select(dc, previous);
+    }
+    if (bitmap) {
+      delete_obj(bitmap);
+    }
+    if (dc) {
+      delete_dc(dc);
+    }
+    close_theme(theme);
+  }
+
+  void TestBufferedAnimation() {
+    std::wcout << L"  BeginBufferedAnimation, BufferedPaintRenderAnimation, "
+                  L"GetThemeTransitionDuration"
+               << std::endl;
+
+    // Loaded first, so that the question below is about the system and not
+    // about whether anything has used uxtheme yet.
+    ::LoadLibraryW(L"uxtheme.dll");
+    if (SystemHas(L"uxtheme.dll", "BeginBufferedAnimation")) {
+      // The real engine wants BufferedPaintInit and a window that paints;
+      // that it is reached is all there is to check from here.
+      std::wcout << L"    forwarded to the system's own" << std::endl;
+      return;
+    }
+
+    // What a control's paint handler does, in order. Each answer has to
+    // send it on to draw the control directly.
+    const HWND window = ::GetDesktopWindow();
+    CHECK(!::BufferedPaintRenderAnimation(window, nullptr),
+          L"BufferedPaintRenderAnimation claimed to have painted a frame");
+
+    DWORD duration = 123;
+    HRESULT hr     = ::GetThemeTransitionDuration(reinterpret_cast<HTHEME>(window), 1, 1, 2,
+                                                  6000 /* TMT_TRANSITIONDURATIONS */, &duration);
+    CHECK(FAILED(hr) && duration == 0,
+          L"GetThemeTransitionDuration returned " << Hex(hr) << L" and a duration of " << duration);
+
+    RECT target                   = {0, 0, 10, 10};
+    BP_ANIMATIONPARAMS params     = {};
+    params.cbSize                 = sizeof(params);
+    params.style                  = BPAS_LINEAR;
+    params.dwDuration             = 100;
+    HDC from                      = reinterpret_cast<HDC>(window);
+    HDC to                        = reinterpret_cast<HDC>(window);
+    const HANIMATIONBUFFER buffer = ::BeginBufferedAnimation(
+        window, nullptr, &target, BPBF_COMPATIBLEBITMAP, nullptr, &params, &from, &to);
+    CHECK(buffer == nullptr, L"BeginBufferedAnimation returned a buffer");
+    CHECK(from == nullptr && to == nullptr,
+          L"BeginBufferedAnimation failed and left a DC to draw into");
+
+    CHECK(FAILED(::EndBufferedAnimation(nullptr, TRUE)),
+          L"EndBufferedAnimation accepted a buffer that was never issued");
+    hr = ::BufferedPaintStopAllAnimations(window);
+    CHECK(hr == S_OK, L"BufferedPaintStopAllAnimations returned " << Hex(hr));
+  }
+
 #if defined(WINWRAP_CRT_THUNKS)
 
   void TestCrtSecure() {
@@ -4782,6 +4980,8 @@ int wmain(int argc, WCHAR* argv[]) {
   TestCompletionPort();
   TestNotifyIcon();
   TestTaskDialog();
+  TestDrawThemeTextEx();
+  TestBufferedAnimation();
   TestAppUserModelId();
   TestRegGetValue();
 

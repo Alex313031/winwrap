@@ -107,6 +107,12 @@ EXTERN ww_SHGetKnownFolderPath : PROC
 EXTERN ww_Shell_NotifyIconW : PROC
 EXTERN ww_Shell_NotifyIconGetRect : PROC
 EXTERN ww_TaskDialogIndirect : PROC
+EXTERN ww_DrawThemeTextEx : PROC
+EXTERN ww_GetThemeTransitionDuration : PROC
+EXTERN ww_BeginBufferedAnimation : PROC
+EXTERN ww_EndBufferedAnimation : PROC
+EXTERN ww_BufferedPaintRenderAnimation : PROC
+EXTERN ww_BufferedPaintStopAllAnimations : PROC
 EXTERN ww_ConvertInterfaceIndexToLuid : PROC
 EXTERN ww_ConvertInterfaceLuidToNameW : PROC
 EXTERN ww_SymGetSearchPathW : PROC
@@ -276,6 +282,18 @@ PUBLIC __imp_Shell_NotifyIconGetRect
 __imp_Shell_NotifyIconGetRect dq ww_Shell_NotifyIconGetRect
 PUBLIC __imp_TaskDialogIndirect
 __imp_TaskDialogIndirect dq ww_TaskDialogIndirect
+PUBLIC __imp_DrawThemeTextEx
+__imp_DrawThemeTextEx dq ww_DrawThemeTextEx
+PUBLIC __imp_GetThemeTransitionDuration
+__imp_GetThemeTransitionDuration dq ww_GetThemeTransitionDuration
+PUBLIC __imp_BeginBufferedAnimation
+__imp_BeginBufferedAnimation dq ww_BeginBufferedAnimation
+PUBLIC __imp_EndBufferedAnimation
+__imp_EndBufferedAnimation dq ww_EndBufferedAnimation
+PUBLIC __imp_BufferedPaintRenderAnimation
+__imp_BufferedPaintRenderAnimation dq ww_BufferedPaintRenderAnimation
+PUBLIC __imp_BufferedPaintStopAllAnimations
+__imp_BufferedPaintStopAllAnimations dq ww_BufferedPaintStopAllAnimations
 PUBLIC __imp_ConvertInterfaceIndexToLuid
 __imp_ConvertInterfaceIndexToLuid dq ww_ConvertInterfaceIndexToLuid
 PUBLIC __imp_ConvertInterfaceLuidToNameW

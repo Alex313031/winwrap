@@ -55,6 +55,9 @@
 #include <sddl.h>
 // Shell objects
 #include <shlobj.h>
+// OpenThemeData, HTHEME and DTTOPTS. Declarations only: the functions XP
+// has are found with GetProcAddress in TestDrawThemeTextEx.
+#include <uxtheme.h>
 // clang-format on
 
 // C Std Libs

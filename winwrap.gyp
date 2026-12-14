@@ -255,6 +255,7 @@
         'src/threads.cc',
         'src/tick_count.cc',
         'src/timezone.cc',
+        'src/uxtheme.cc',
         'src/winwrap.h',
         'src/winwrap_version.h',
       ],

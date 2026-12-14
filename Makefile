@@ -243,6 +243,7 @@ OBJECTS = \
 	$(OBJDIR)\threads.obj \
 	$(OBJDIR)\tick_count.obj \
 	$(OBJDIR)\timezone.obj \
+	$(OBJDIR)\uxtheme.obj \
 	$(OBJDIR)\forwarders.obj \
 	$(OBJDIR)\plain_names.obj
 

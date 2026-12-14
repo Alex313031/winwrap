@@ -135,6 +135,7 @@
     <ClCompile Include="threads.cc" />
     <ClCompile Include="tick_count.cc" />
     <ClCompile Include="timezone.cc" />
+    <ClCompile Include="uxtheme.cc" />
   </ItemGroup>
   <!-- What only the DLL wants, and would be dead weight in the static
        library: its entry point and DllGetVersion, the version resource, and

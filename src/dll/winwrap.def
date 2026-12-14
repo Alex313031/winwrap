@@ -28,6 +28,9 @@ LIBRARY winwrap
 EXPORTS
     AcquireSRWLockExclusive = ww_AcquireSRWLockExclusive
     AcquireSRWLockShared = ww_AcquireSRWLockShared
+    BeginBufferedAnimation = ww_BeginBufferedAnimation
+    BufferedPaintRenderAnimation = ww_BufferedPaintRenderAnimation
+    BufferedPaintStopAllAnimations = ww_BufferedPaintStopAllAnimations
     CancelIoEx = ww_CancelIoEx
     CancelSynchronousIo = ww_CancelSynchronousIo
     CloseThreadpoolTimer = ww_CloseThreadpoolTimer
@@ -45,6 +48,8 @@ EXPORTS
     CreateThreadpoolWait = ww_CreateThreadpoolWait
     CreateWaitableTimerExW = ww_CreateWaitableTimerExW
     DllGetVersion
+    DrawThemeTextEx = ww_DrawThemeTextEx
+    EndBufferedAnimation = ww_EndBufferedAnimation
     EventRegister = ww_EventRegister
     EventSetInformation = ww_EventSetInformation
     EventUnregister = ww_EventUnregister
@@ -74,6 +79,7 @@ EXPORTS
     GetRealNTVersion
     GetSystemTimePreciseAsFileTime = ww_GetSystemTimePreciseAsFileTime
     GetThreadId = ww_GetThreadId
+    GetThemeTransitionDuration = ww_GetThemeTransitionDuration
     GetTickCount64 = ww_GetTickCount64
     GetTimeFormatEx = ww_GetTimeFormatEx
     GetWinWrapVersion

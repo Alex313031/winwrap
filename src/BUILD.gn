@@ -106,6 +106,7 @@ _winwrap_sources = [
   "threads.cc",
   "tick_count.cc",
   "timezone.cc",
+  "uxtheme.cc",
   "winwrap.h",
   "winwrap_version.h",
 ]
