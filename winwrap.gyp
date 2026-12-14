@@ -229,6 +229,7 @@
         'src/framework.h',
         'src/init_once.cc',
         'src/io_completion.cc',
+        'src/loader.cc',
         'src/locale.cc',
         'src/lock_family.cc',
         'src/lock_family.h',

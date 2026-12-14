@@ -86,6 +86,7 @@ _winwrap_sources = [
   "framework.h",
   "init_once.cc",
   "io_completion.cc",
+  "loader.cc",
   "locale.cc",
   "lock_family.cc",
   "lock_family.h",

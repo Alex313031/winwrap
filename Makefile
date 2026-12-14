@@ -227,6 +227,7 @@ OBJECTS = \
 	$(OBJDIR)\fls.obj \
 	$(OBJDIR)\init_once.obj \
 	$(OBJDIR)\io_completion.obj \
+	$(OBJDIR)\loader.obj \
 	$(OBJDIR)\locale.obj \
 	$(OBJDIR)\lock_family.obj \
 	$(OBJDIR)\misc.obj \

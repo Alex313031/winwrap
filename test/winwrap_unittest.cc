@@ -4382,6 +4382,68 @@ namespace {
     CHECK(hr == S_OK, L"BufferedPaintStopAllAnimations returned " << Hex(hr));
   }
 
+  void TestLoadLibraryFlags() {
+    std::wcout << L"  LoadLibraryExW with the newer flags" << std::endl;
+
+    // A DLL every Windows has in its system directory and that nothing in
+    // this test needs otherwise.
+    const wchar_t* const kName   = L"version.dll";
+    wchar_t system_dir[MAX_PATH] = {};
+    const UINT system_length     = ::GetSystemDirectoryW(system_dir, MAX_PATH);
+    std::wstring full_path       = std::wstring(system_dir, system_length) + L"\\" + kName;
+
+    // The flag the redirect mostly exists for: a system DLL by bare name,
+    // from the system directory and nowhere else. Whether the system knows
+    // the flag or winwrap had to load it by path, the result is the same.
+    {
+      const HMODULE module = ::LoadLibraryExW(kName, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+      CHECK(module != nullptr, L"LOAD_LIBRARY_SEARCH_SYSTEM32 failed with " << ::GetLastError());
+      if (module) {
+        wchar_t loaded_from[MAX_PATH] = {};
+        ::GetModuleFileNameW(module, loaded_from, MAX_PATH);
+        CHECK(_wcsnicmp(loaded_from, system_dir, system_length) == 0,
+              L"it was loaded from \"" << Printable(loaded_from) << L"\"");
+        ::FreeLibrary(module);
+      }
+    }
+
+    // A name that is in no system directory has to be "not found", and not
+    // the "invalid parameter" an old Windows gives for the flag itself.
+    {
+      ::SetLastError(0);
+      const HMODULE module =
+          ::LoadLibraryExW(L"winwrap-no-such-library.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+      const DWORD error = ::GetLastError();
+      CHECK(module == nullptr && error == ERROR_MOD_NOT_FOUND,
+            L"a missing library gave " << module << L" and error " << error);
+      if (module) {
+        ::FreeLibrary(module);
+      }
+    }
+
+    // The other forms, each of which only has to load.
+    const struct {
+      const wchar_t* what;
+      const wchar_t* name;
+      DWORD flags;
+    } kCases[] = {
+        {L"LOAD_LIBRARY_SEARCH_DEFAULT_DIRS", kName, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS},
+        {L"LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR with a full path", full_path.c_str(),
+         LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS},
+        {L"LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE", full_path.c_str(),
+         LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE},
+        {L"LOAD_LIBRARY_AS_IMAGE_RESOURCE", full_path.c_str(), LOAD_LIBRARY_AS_IMAGE_RESOURCE},
+        {L"no flags at all", kName, 0},
+    };
+    for (const auto& test : kCases) {
+      const HMODULE module = ::LoadLibraryExW(test.name, nullptr, test.flags);
+      CHECK(module != nullptr, test.what << L" failed with " << ::GetLastError());
+      if (module) {
+        ::FreeLibrary(module);
+      }
+    }
+  }
+
   void TestDwm() {
     std::wcout << L"  DwmGetColorizationColor, DwmSetWindowAttribute" << std::endl;
 
@@ -5023,6 +5085,7 @@ int wmain(int argc, WCHAR* argv[]) {
   TestDrawThemeTextEx();
   TestBufferedAnimation();
   TestDwm();
+  TestLoadLibraryFlags();
   TestAppUserModelId();
   TestRegGetValue();
 

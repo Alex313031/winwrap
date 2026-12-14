@@ -119,6 +119,7 @@
     <ClCompile Include="fls.cc" />
     <ClCompile Include="init_once.cc" />
     <ClCompile Include="io_completion.cc" />
+    <ClCompile Include="loader.cc" />
     <ClCompile Include="locale.cc" />
     <ClCompile Include="lock_family.cc" />
     <ClCompile Include="misc.cc" />

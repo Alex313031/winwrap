@@ -165,6 +165,7 @@ SOURCES := \
 	fls \
 	init_once \
 	io_completion \
+	loader \
 	locale \
 	lock_family \
 	misc \

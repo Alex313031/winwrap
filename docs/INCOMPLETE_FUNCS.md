@@ -484,6 +484,34 @@ A caller that takes success to mean the desktop is composited would be
 wrong. `DwmSetWindowAttribute` says otherwise, as would
 `DwmIsCompositionEnabled`, which winwrap does not supply.
 
+### `LoadLibraryExW`: the newer flags, in an older form
+
+Only where the system itself refuses a flag, which is XP for all of them and
+Vista and 7 without update KB2533623 for the `LOAD_LIBRARY_SEARCH_*` ones.
+Everywhere else the call is the system's and nothing here applies.
+
+`LOAD_LIBRARY_SEARCH_SYSTEM32` with a bare name is loaded from the system
+directory by its full path. That is complete: the file cannot come from
+anywhere else.
+
+The other search flags (`_APPLICATION_DIR`, `_DEFAULT_DIRS`, `_USER_DIRS`,
+`LOAD_LIBRARY_SAFE_CURRENT_DIRS`), alone or combined, become the standard
+search order. That is wider than what was asked for, since it includes the
+current directory and `PATH`. A program that used these flags to keep a DLL
+from being found in the current directory does not get that protection on
+such a Windows; it did not have it before either, the call having failed.
+`LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR` with a full path becomes
+`LOAD_WITH_ALTERED_SEARCH_PATH`, which means the same.
+
+`LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE` and `LOAD_LIBRARY_AS_IMAGE_RESOURCE`
+become `LOAD_LIBRARY_AS_DATAFILE`. Resources load as before. The first no
+longer keeps other programs from writing to the file while it is loaded, and
+the second gives a handle to a file mapped as data and not as an image, which
+matters only to code that reads the mapping itself.
+
+`LOAD_LIBRARY_REQUIRE_SIGNED_TARGET` is never retried: the call fails as the
+system failed it. `LoadLibraryExA` is not redirected.
+
 ### `GetCurrentProcessorNumber`: a hint
 
 Derived from the CPUID initial APIC ID. It can be stale the moment it is

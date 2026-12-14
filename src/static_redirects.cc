@@ -199,6 +199,9 @@ WINWRAP_REDIRECT(NeedCurrentDirectoryForExePathW, 4);
 // Unlike every other entry, exported by every Windows: redirected for the
 // sake of two arguments an older one rejects. See directories.cc.
 WINWRAP_REDIRECT(FindFirstFileExW, 24);
+// The same kind of entry: in every kernel32, and redirected for the flags an
+// older one refuses. See loader.cc. A pointer, a handle and a DWORD.
+WINWRAP_REDIRECT(LoadLibraryExW, 12);
 
 WINWRAP_REDIRECT(GetNamedPipeClientProcessId, 8);
 WINWRAP_REDIRECT(GetNamedPipeServerProcessId, 8);

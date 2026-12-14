@@ -92,6 +92,7 @@ EXPORTS
     IsThreadAFiber@0 = ww_IsThreadAFiber@0
     LCIDToLocaleName@16 = ww_LCIDToLocaleName@16
     LCMapStringEx@36 = ww_LCMapStringEx@36
+    LoadLibraryExW@12 = ww_LoadLibraryExW@12
     LocaleNameToLCID@8 = ww_LocaleNameToLCID@8
     NeedCurrentDirectoryForExePathW@4 = ww_NeedCurrentDirectoryForExePathW@4
     QueryFullProcessImageNameW@16 = ww_QueryFullProcessImageNameW@16

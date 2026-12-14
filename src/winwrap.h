@@ -508,6 +508,14 @@ HRESULT WINAPI ww_TaskDialogIndirect(const struct _TASKDIALOGCONFIG* pTaskConfig
                                      int* pnRadioButton,
                                      BOOL* pfVerificationFlagChecked);
 
+// --- Loading libraries -----------------------------------------------------
+// In every Windows. Redirected for the flags an older one refuses: the
+// LOAD_LIBRARY_SEARCH_ family, which is Windows 8's and reached Vista and 7
+// in an update, and Vista's two ways of loading a file for its resources.
+// Asked of the system as given, and again in an older form only if it
+// refuses. See loader.cc.
+HMODULE WINAPI ww_LoadLibraryExW(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags);
+
 // --- Visual styles ---------------------------------------------------------
 // uxtheme, Vista. XP has visual styles and DrawThemeText, which is what this
 // is below Vista, with the caller's font and colour honoured by drawing the

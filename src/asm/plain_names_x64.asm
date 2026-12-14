@@ -40,6 +40,7 @@ EXTERN ww_ReOpenFile : PROC
 EXTERN ww_CreateSymbolicLinkW : PROC
 EXTERN ww_NeedCurrentDirectoryForExePathW : PROC
 EXTERN ww_FindFirstFileExW : PROC
+EXTERN ww_LoadLibraryExW : PROC
 EXTERN ww_GetNamedPipeClientProcessId : PROC
 EXTERN ww_GetNamedPipeServerProcessId : PROC
 EXTERN ww_GetCurrentProcessorNumber : PROC
@@ -172,6 +173,10 @@ PUBLIC FindFirstFileExW
 FindFirstFileExW PROC
     jmp ww_FindFirstFileExW
 FindFirstFileExW ENDP
+PUBLIC LoadLibraryExW
+LoadLibraryExW PROC
+    jmp ww_LoadLibraryExW
+LoadLibraryExW ENDP
 PUBLIC GetNamedPipeClientProcessId
 GetNamedPipeClientProcessId PROC
     jmp ww_GetNamedPipeClientProcessId
