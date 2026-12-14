@@ -11,10 +11,10 @@
 #      mingw-w64 headers than winwrap is developed with -- so a declaration
 #      that only a recent mingw-w64 has, or a construct only a recent GCC
 #      accepts, fails here and not on somebody else's machine.
-#   2. src/static_redirects.cc and src/asm/plain_names.cc are compiled. The
+#   2. src/base/static_redirects.cc and src/base/plain_names.cc are compiled. The
 #      MSVC builds assemble the generated .asm in place of both.
-#   3. src/crt, the msvcrt.dll functions, is built and tested at all. No MSVC
-#      build compiles it: see src/crt/crt_secure.h.
+#   3. src/msvcrt, the msvcrt.dll functions, is built and tested at all. No MSVC
+#      build compiles it: see src/msvcrt/crt_secure.h.
 #
 # Nothing here is published. The build output is an artifact of the run and
 # that is all; the ci-build prerelease is the MSVC workflow's. The artifact
@@ -51,14 +51,14 @@ jobs:
       # would catch a WINWRAP_REDIRECT added to static_redirects.cc without
       # regenerating the .asm -- which fails as a missing __imp_ slot much
       # later, in somebody else's link. One of the generated files,
-      # src/dll/winwrap_gnu_x86.def, is this build's own input.
+      # src/base/dll/winwrap_gnu_x86.def, is this build's own input.
       - name: Check generated forwarders are current
         run: python3 tools/gen_forwarders.py --check
 
       # Download upstream MinGW, not my fork, because this is for testing integration for other people
       #
       # Ubuntu's package: GCC and mingw-w64 as their projects release them,
-      # built against msvcrt.dll, which is the C runtime src/crt exists for.
+      # built against msvcrt.dll, which is the C runtime src/msvcrt exists for.
       # The versions are printed because they are what a failure further down
       # has to be read against.
       - name: Download MinGW
@@ -74,7 +74,7 @@ jobs:
       #
       # Both widths because static_redirects.cc decorates its symbols
       # differently for each, and both forms of the test because the two do
-      # not compile the same code: the fallbacks of src/crt are only reachable
+      # not compile the same code: the fallbacks of src/msvcrt are only reachable
       # from the static one.
       #
       # The flags are the GNUmakefile's CXXFLAGS and TESTCXXFLAGS with -Werror
@@ -89,13 +89,15 @@ jobs:
           CHECK="-fsyntax-only -std=c++17 -Wall -Wextra -Werror"
           for triple in i686-w64-mingw32 x86_64-w64-mingw32; do
             echo "---- $triple"
-            for f in src/*.cc src/asm/*.cc src/crt/*.cc; do
-              $triple-g++ $CHECK -fno-exceptions -fno-rtti $DEFS -DWINWRAP_STATIC $LOW -Isrc "$f"
+            # Every .cc under src, whatever directory it is in, except
+            # winwrap_dll.cc, which is read as the DLL below.
+            find src -name '*.cc' ! -name winwrap_dll.cc | sort | while read -r f; do
+              $triple-g++ $CHECK -fno-exceptions -fno-rtti $DEFS -DWINWRAP_STATIC $LOW -Isrc -Isrc/base "$f" || exit 1
             done
-            $triple-g++ $CHECK -fno-exceptions -fno-rtti $DEFS -DWINWRAP_DLL $LOW -Isrc src/dll/winwrap_dll.cc
+            $triple-g++ $CHECK -fno-exceptions -fno-rtti $DEFS -DWINWRAP_DLL $LOW -Isrc -Isrc/base src/base/dll/winwrap_dll.cc
             for form in STATIC DLL; do
               $triple-g++ $CHECK $DEFS -DWINWRAP_$form -DWINWRAP_TEST $NEW \
-                  -Isrc -Isrc/public -Itest test/winwrap_unittest.cc
+                  -Isrc -Isrc/base -Isrc/public -Itest test/winwrap_unittest.cc
             done
           done
 
@@ -150,7 +152,7 @@ jobs:
   # The unit tests, on Windows. A separate job because the build is a cross
   # build and its machine cannot run what it made. Wine could, and is not
   # used: it fails a number of these tests for reasons of its own, and it
-  # skips the one comparison only real Windows can make, of the src/crt
+  # skips the one comparison only real Windows can make, of the src/msvcrt
   # fallbacks against msvcrt.dll's own functions.
   #
   # It is also the job that uploads the artifact, so that one exists only for

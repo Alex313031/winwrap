@@ -21,8 +21,8 @@ printf "${GRE} Clang formatting using ${CLANG_FORMAT_FILE} ${c0}\n" &&
 printf "${CYA} clang-format test/ ${c0}\n" &&
 clang-format --verbose -i --style=file:${CLANG_FORMAT_FILE} ${HERE}/test/{*.h,*.cc} &&
 printf "${CYA} clang-format src/ ${c0}\n" &&
-clang-format --verbose -i --style=file:${CLANG_FORMAT_FILE} ${HERE}/src/{*.h,*.cc} &&
-clang-format --verbose -i --style=file:${CLANG_FORMAT_FILE} ${HERE}/src/crt/{*.h,*.cc} &&
-clang-format --verbose -i --style=file:${CLANG_FORMAT_FILE} ${HERE}/src/public/*.h &&
+# Every source under src/, whatever directory it is in.
+find "${HERE}/src" -type f \( -name '*.h' -o -name '*.cc' \) -print0 | sort -z |
+  xargs -0 clang-format --verbose -i --style=file:${CLANG_FORMAT_FILE} &&
 
 exit 0

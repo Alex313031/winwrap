@@ -19,7 +19,7 @@
 # ---------------------------------------------------------------------------
 # Builds with MSVC. No clang-cl, and no extra Visual Studio component
 #
-# src/static_redirects.cc is absent from the sources below, and
+# src/base/static_redirects.cc is absent from the sources below, and
 # src/asm/forwarders_x86.asm and src/asm/forwarders_x64.asm are there instead. They are
 # the same table of __imp_<name> slots: the C++ version names its symbols with
 # a Clang asm label, because __imp__GetTickCount64@0 is not a legal C
@@ -123,7 +123,7 @@
 # ---------------------------------------------------------------------------
 # Only the static form is built
 #
-# winwrap.gni defaults is_component_winwrap to false, and static is what a
+# src/winwrap.gni defaults is_component_winwrap to false, and static is what a
 # self-contained executable wants. The shared form would need winwrap.def
 # through ModuleDefinitionFile, winwrap.rc compiled in, winwrap_dll.cc added
 # and the MSVC static CRT; it is not built here until something wants one
@@ -213,36 +213,6 @@
       # what define the __imp_<name> slots the consumer's call sites load
       # through, so without them winwrap builds and does nothing.
       'sources': [
-        'src/cancel_io.cc',
-        'src/condition_variable.cc',
-        'src/critical_section.cc',
-        'src/dbghelp.cc',
-        'src/directories.cc',
-        'src/dispatch.cc',
-        'src/dwm.cc',
-        'src/dispatch.h',
-        'src/etw.cc',
-        'src/extra.cc',
-        'src/fibers.cc',
-        'src/files.cc',
-        'src/fls.cc',
-        'src/framework.h',
-        'src/init_once.cc',
-        'src/io_completion.cc',
-        'src/loader.cc',
-        'src/locale.cc',
-        'src/lock_family.cc',
-        'src/lock_family.h',
-        'src/misc.cc',
-        'src/net.cc',
-        'src/parking_lot.cc',
-        'src/parking_lot.h',
-        'src/pipes.cc',
-        'src/process.cc',
-        'src/public/winwrap_public.h',
-        'src/registry.cc',
-        'src/shell32.cc',
-        'src/srwlock.cc',
         'src/asm/forwarders_x86.asm',
         'src/asm/forwarders_x64.asm',
         # The same functions under their own names, for callers that do not go
@@ -250,19 +220,50 @@
         # the architecture define exactly as the forwarders are.
         'src/asm/plain_names_x86.asm',
         'src/asm/plain_names_x64.asm',
-        'src/sync_objects.cc',
-        'src/system.cc',
-        'src/task_dialog.cc',
-        'src/thread_pool.cc',
-        'src/threads.cc',
-        'src/tick_count.cc',
-        'src/timezone.cc',
-        'src/uxtheme.cc',
-        'src/winwrap.h',
-        'src/winwrap_version.h',
+        'src/advapi32/etw.cc',
+        'src/advapi32/registry.cc',
+        'src/base/dispatch.cc',
+        'src/base/dispatch.h',
+        'src/base/extra.cc',
+        'src/base/framework.h',
+        'src/base/winwrap.h',
+        'src/base/winwrap_version.h',
+        'src/comctl32/task_dialog.cc',
+        'src/dbghelp/dbghelp.cc',
+        'src/dwmapi/dwm.cc',
+        'src/iphlpapi/net.cc',
+        'src/kernel32/cancel_io.cc',
+        'src/kernel32/directories.cc',
+        'src/kernel32/files.cc',
+        'src/kernel32/io_completion.cc',
+        'src/kernel32/loader.cc',
+        'src/kernel32/locale.cc',
+        'src/kernel32/misc.cc',
+        'src/kernel32/pipes.cc',
+        'src/kernel32/process.cc',
+        'src/kernel32/srwlock.cc',
+        'src/kernel32/sync_objects.cc',
+        'src/kernel32/threads/condition_variable.cc',
+        'src/kernel32/threads/critical_section.cc',
+        'src/kernel32/threads/fibers.cc',
+        'src/kernel32/threads/fls.cc',
+        'src/kernel32/threads/init_once.cc',
+        'src/kernel32/threads/lock_family.cc',
+        'src/kernel32/threads/lock_family.h',
+        'src/kernel32/threads/parking_lot.cc',
+        'src/kernel32/threads/parking_lot.h',
+        'src/kernel32/threads/thread_pool.cc',
+        'src/kernel32/threads/threads.cc',
+        'src/kernel32/tick_count.cc',
+        'src/kernel32/timezone.cc',
+        'src/ntdll/system.cc',
+        'src/public/winwrap_public.h',
+        'src/shell32/shell32.cc',
+        'src/uxtheme/uxtheme.cc',
       ],
       'include_dirs': [
         'src',
+        'src/base',
       ],
       'defines': [
         # WINWRAP_STATIC picks the static form.
@@ -428,6 +429,7 @@
       'include_dirs': [
         'test',
         'src',
+        'src/base',
         'src/public',
       ],
       'sources': [

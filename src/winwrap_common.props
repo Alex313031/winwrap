@@ -111,7 +111,7 @@
       <RuntimeTypeInfo>false</RuntimeTypeInfo>
       <ExceptionHandling>false</ExceptionHandling>
       <PreprocessorDefinitions>_WIN32_WINNT=0x0501;NTDDI_VERSION=0x05010300;WINVER=0x0501;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(WinwrapRoot)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(WinwrapRoot)src;$(WinwrapRoot)src\base;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <ProgramDataBaseFileName>$(IntDir)winwrap.pdb</ProgramDataBaseFileName>
     </ClCompile>
     <!-- /ignore:4221: a couple of translation units are legitimately empty
@@ -121,7 +121,7 @@
     </Lib>
     <ResourceCompile>
       <PreprocessorDefinitions>$(WinwrapFormDefine);USING_WINWRAP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(WinwrapRoot)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(WinwrapRoot)src;$(WinwrapRoot)src\base;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ResourceCompile>
   </ItemDefinitionGroup>
 
@@ -131,7 +131,7 @@
     <ClCompile>
       <ExceptionHandling>Sync</ExceptionHandling>
       <PreprocessorDefinitions>WINWRAP_TEST;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(WinwrapRoot)src;$(WinwrapRoot)src\public;$(WinwrapRoot)test;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(WinwrapRoot)src;$(WinwrapRoot)src\base;$(WinwrapRoot)src\public;$(WinwrapRoot)test;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <ProgramDataBaseFileName>$(IntDir)winwrap_test.pdb</ProgramDataBaseFileName>
     </ClCompile>
     <!-- The link line of $(TESTEXE). AdditionalDependencies is the whole

@@ -38,7 +38,7 @@ Usage:
     python3 tools/check_imports.py --min-os 5.01 Sawbuck.exe
     python3 tools/check_imports.py --show-all Sawbuck.exe
 
-The covered-function list is read from src/static_redirects.cc, so it cannot
+The covered-function list is read from src/base/static_redirects.cc, so it cannot
 drift from what winwrap actually redirects.
 
 No dumpbin and no pefile: the PE is parsed here. winwrap has no dependencies
@@ -53,7 +53,7 @@ import struct
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REDIRECTS = os.path.join(ROOT, 'src', 'static_redirects.cc')
+REDIRECTS = os.path.join(ROOT, 'src', 'base', 'static_redirects.cc')
 
 # The modules winwrap stands in front of. A covered function imported from any
 # of these is the failure this tool exists to catch; the same name imported
@@ -75,7 +75,7 @@ ORDINAL_NAMES = {
 
 # The C runtime that is part of Windows. Its functions are covered only for
 # a MinGW build against it, and are listed by WINWRAP_REDIRECT_CRT; see
-# src/crt/crt_secure.h. Kept apart from SYSTEM_DLLS because the names mean
+# src/msvcrt/crt_secure.h. Kept apart from SYSTEM_DLLS because the names mean
 # nothing in any other DLL: ucrtbase.dll exports a wcscpy_s too, and a program
 # importing that one is not missing anything.
 CRT_DLL = 'msvcrt.dll'
@@ -299,7 +299,7 @@ def check(path, covered, min_os, show_all, covered_crt=frozenset()):
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__.split('\n\n')[0],
-        epilog='The covered-function list comes from src/static_redirects.cc.',
+        epilog='The covered-function list comes from src/base/static_redirects.cc.',
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('binaries', nargs='+', metavar='BINARY',
                         help='executables or DLLs to inspect')

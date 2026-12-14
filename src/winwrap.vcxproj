@@ -93,71 +93,71 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <MinimumRequiredVersion>$(WinwrapMinOS)</MinimumRequiredVersion>
-      <ModuleDefinitionFile>$(WinwrapRoot)src\dll\winwrap.def</ModuleDefinitionFile>
+      <ModuleDefinitionFile>$(WinwrapRoot)src\base\dll\winwrap.def</ModuleDefinitionFile>
       <ImportLibrary>$(OutDir)winwrap.lib</ImportLibrary>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <ProgramDatabaseFile>$(OutDir)winwrap.pdb</ProgramDatabaseFile>
       <AdditionalDependencies>advapi32.lib</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
-  <!-- OBJECTS in the Makefile. static_redirects.cc and asm\plain_names.cc are
+  <!-- OBJECTS in the Makefile. base\static_redirects.cc and base\plain_names.cc are
        absent, as they are there: they are the Clang and GCC form of the
        redirect table, and MSVC cannot compile them. The four .asm files
        further down are the same table for MASM. -->
   <ItemGroup>
-    <ClCompile Include="cancel_io.cc" />
-    <ClCompile Include="condition_variable.cc" />
-    <ClCompile Include="critical_section.cc" />
-    <ClCompile Include="dbghelp.cc" />
-    <ClCompile Include="directories.cc" />
-    <ClCompile Include="dispatch.cc" />
-    <ClCompile Include="dwm.cc" />
-    <ClCompile Include="etw.cc" />
-    <ClCompile Include="extra.cc" />
-    <ClCompile Include="fibers.cc" />
-    <ClCompile Include="files.cc" />
-    <ClCompile Include="fls.cc" />
-    <ClCompile Include="init_once.cc" />
-    <ClCompile Include="io_completion.cc" />
-    <ClCompile Include="loader.cc" />
-    <ClCompile Include="locale.cc" />
-    <ClCompile Include="lock_family.cc" />
-    <ClCompile Include="misc.cc" />
-    <ClCompile Include="net.cc" />
-    <ClCompile Include="parking_lot.cc" />
-    <ClCompile Include="pipes.cc" />
-    <ClCompile Include="process.cc" />
-    <ClCompile Include="registry.cc" />
-    <ClCompile Include="shell32.cc" />
-    <ClCompile Include="srwlock.cc" />
-    <ClCompile Include="sync_objects.cc" />
-    <ClCompile Include="system.cc" />
-    <ClCompile Include="task_dialog.cc" />
-    <ClCompile Include="thread_pool.cc" />
-    <ClCompile Include="threads.cc" />
-    <ClCompile Include="tick_count.cc" />
-    <ClCompile Include="timezone.cc" />
-    <ClCompile Include="uxtheme.cc" />
+    <ClCompile Include="advapi32\etw.cc" />
+    <ClCompile Include="advapi32\registry.cc" />
+    <ClCompile Include="base\dispatch.cc" />
+    <ClCompile Include="base\extra.cc" />
+    <ClCompile Include="comctl32\task_dialog.cc" />
+    <ClCompile Include="dbghelp\dbghelp.cc" />
+    <ClCompile Include="dwmapi\dwm.cc" />
+    <ClCompile Include="iphlpapi\net.cc" />
+    <ClCompile Include="kernel32\cancel_io.cc" />
+    <ClCompile Include="kernel32\directories.cc" />
+    <ClCompile Include="kernel32\files.cc" />
+    <ClCompile Include="kernel32\io_completion.cc" />
+    <ClCompile Include="kernel32\loader.cc" />
+    <ClCompile Include="kernel32\locale.cc" />
+    <ClCompile Include="kernel32\misc.cc" />
+    <ClCompile Include="kernel32\pipes.cc" />
+    <ClCompile Include="kernel32\process.cc" />
+    <ClCompile Include="kernel32\srwlock.cc" />
+    <ClCompile Include="kernel32\sync_objects.cc" />
+    <ClCompile Include="kernel32\threads\condition_variable.cc" />
+    <ClCompile Include="kernel32\threads\critical_section.cc" />
+    <ClCompile Include="kernel32\threads\fibers.cc" />
+    <ClCompile Include="kernel32\threads\fls.cc" />
+    <ClCompile Include="kernel32\threads\init_once.cc" />
+    <ClCompile Include="kernel32\threads\lock_family.cc" />
+    <ClCompile Include="kernel32\threads\parking_lot.cc" />
+    <ClCompile Include="kernel32\threads\thread_pool.cc" />
+    <ClCompile Include="kernel32\threads\threads.cc" />
+    <ClCompile Include="kernel32\tick_count.cc" />
+    <ClCompile Include="kernel32\timezone.cc" />
+    <ClCompile Include="ntdll\system.cc" />
+    <ClCompile Include="shell32\shell32.cc" />
+    <ClCompile Include="uxtheme\uxtheme.cc" />
   </ItemGroup>
   <!-- What only the DLL wants, and would be dead weight in the static
        library: its entry point and DllGetVersion, the version resource, and
        the .def that exports the Win32 names aliased onto the ww_ functions. -->
   <ItemGroup>
-    <ClCompile Include="dll\winwrap_dll.cc">
+    <ClCompile Include="base\dll\winwrap_dll.cc">
       <ExcludedFromBuild Condition="'$(WinwrapForm)' != 'dll'">true</ExcludedFromBuild>
     </ClCompile>
-    <ResourceCompile Include="dll\winwrap.rc">
+    <ResourceCompile Include="base\dll\winwrap.rc">
       <ExcludedFromBuild Condition="'$(WinwrapForm)' != 'dll'">true</ExcludedFromBuild>
     </ResourceCompile>
-    <None Include="dll\winwrap.def" />
+    <None Include="base\dll\winwrap.def" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="dispatch.h" />
-    <ClInclude Include="framework.h" />
-    <ClInclude Include="lock_family.h" />
-    <ClInclude Include="parking_lot.h" />
-    <ClInclude Include="winwrap.h" />
-    <ClInclude Include="winwrap_version.h" />
+    <ClInclude Include="base\dispatch.h" />
+    <ClInclude Include="base\framework.h" />
+    <ClInclude Include="kernel32\threads\lock_family.h" />
+    <ClInclude Include="kernel32\threads\parking_lot.h" />
+    <ClInclude Include="base\winwrap.h" />
+    <ClInclude Include="base\winwrap_version.h" />
     <ClInclude Include="public\winwrap_public.h" />
   </ItemGroup>
   <!-- Each platform assembles its own pair and skips the other. -->

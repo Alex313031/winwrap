@@ -33,7 +33,7 @@
  #include <stdio.h>
  #include <wchar.h>
 
- #include "../dispatch.h"
+ #include "dispatch.h"
 
 namespace {
 

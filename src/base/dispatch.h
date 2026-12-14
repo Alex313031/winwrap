@@ -48,7 +48,8 @@ namespace winwrap {
   inline constexpr wchar_t kUser32[]   = L"user32.dll";
   inline constexpr wchar_t kAdvapi32[] = L"advapi32.dll";
   inline constexpr wchar_t kNtDll[]    = L"ntdll.dll";
-  // The C runtime that is part of Windows, for crt/crt_secure.cc. Loaded in
+  inline constexpr wchar_t kShell32[]  = L"shell32.dll";
+  // The C runtime that is part of Windows, for msvcrt/crt_secure.cc. Loaded in
   // any program that file is compiled into, since such a program imports its
   // whole C runtime from it.
   inline constexpr wchar_t kMsvcrt[] = L"msvcrt.dll";

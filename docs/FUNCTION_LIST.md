@@ -133,7 +133,7 @@ These are not Win32 functions. They are the "secure" string functions of
 Vista. Only a program built with MinGW-w64 against `msvcrt.dll` imports them:
 MSVC's runtime is its own, and MinGW's UCRT flavour uses `ucrtbase.dll`. So
 they are compiled only in that build, by `GNUmakefile`, and the MSVC and GN
-builds leave `src/crt/crt_secure.cc` out.
+builds leave `src/msvcrt/crt_secure.cc` out.
 
 They are redirected in the static form, and inside `winwrap.dll` for its own
 use. `winwrap.dll` does not export them, so a program using the shared form
@@ -152,7 +152,7 @@ None of them calls an invalid parameter handler, because XP's `msvcrt.dll`
 has none. See [INCOMPLETE_FUNCS.md](INCOMPLETE_FUNCS.md).
 
 The fallbacks can be reached by themselves, as `winwrap::crt_fallback::<name>`
-in `src/crt/crt_secure.h`. That is for the unit test, which runs them beside
+in `src/msvcrt/crt_secure.h`. That is for the unit test, which runs them beside
 the real functions on a Windows that has both and reports every case where
 the two disagree.
 

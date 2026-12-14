@@ -2,7 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//third_party/winwrap/winwrap.gni")
+import("//third_party/winwrap/src/winwrap.gni")
 
 # winwrap has to run on the oldest target itself, so it gets none of the
 # toolchain's newer-Windows assumptions and may not be instrumented with
@@ -11,6 +11,7 @@ config("winwrap_private_config") {
   # Include all winwrap dirs.
   include_dirs = [
     ".",
+    "base",
     "public",
   ]
 
@@ -69,48 +70,48 @@ config("winwrap_private_config") {
 # DLL imports from kernel32 the very functions it exists to supply, and fails
 # to load on XP before any of this runs.
 _winwrap_sources = [
-  "asm/plain_names.cc",
-  "cancel_io.cc",
-  "condition_variable.cc",
-  "critical_section.cc",
-  "dbghelp.cc",
-  "directories.cc",
-  "dispatch.cc",
-  "dwm.cc",
-  "dispatch.h",
-  "etw.cc",
-  "extra.cc",
-  "fibers.cc",
-  "files.cc",
-  "fls.cc",
-  "framework.h",
-  "init_once.cc",
-  "io_completion.cc",
-  "loader.cc",
-  "locale.cc",
-  "lock_family.cc",
-  "lock_family.h",
-  "misc.cc",
-  "net.cc",
-  "parking_lot.cc",
-  "parking_lot.h",
-  "pipes.cc",
-  "process.cc",
+  "advapi32/etw.cc",
+  "advapi32/registry.cc",
+  "base/dispatch.cc",
+  "base/dispatch.h",
+  "base/extra.cc",
+  "base/framework.h",
+  "base/plain_names.cc",
+  "base/static_redirects.cc",
+  "base/winwrap.h",
+  "base/winwrap_version.h",
+  "comctl32/task_dialog.cc",
+  "dbghelp/dbghelp.cc",
+  "dwmapi/dwm.cc",
+  "iphlpapi/net.cc",
+  "kernel32/cancel_io.cc",
+  "kernel32/directories.cc",
+  "kernel32/files.cc",
+  "kernel32/io_completion.cc",
+  "kernel32/loader.cc",
+  "kernel32/locale.cc",
+  "kernel32/misc.cc",
+  "kernel32/pipes.cc",
+  "kernel32/process.cc",
+  "kernel32/srwlock.cc",
+  "kernel32/sync_objects.cc",
+  "kernel32/threads/condition_variable.cc",
+  "kernel32/threads/critical_section.cc",
+  "kernel32/threads/fibers.cc",
+  "kernel32/threads/fls.cc",
+  "kernel32/threads/init_once.cc",
+  "kernel32/threads/lock_family.cc",
+  "kernel32/threads/lock_family.h",
+  "kernel32/threads/parking_lot.cc",
+  "kernel32/threads/parking_lot.h",
+  "kernel32/threads/thread_pool.cc",
+  "kernel32/threads/threads.cc",
+  "kernel32/tick_count.cc",
+  "kernel32/timezone.cc",
+  "ntdll/system.cc",
   "public/winwrap_public.h",
-  "registry.cc",
-  "shell32.cc",
-  "srwlock.cc",
-  "static_redirects.cc",
-  "sync_objects.cc",
-  "system.cc",
-  "task_dialog.cc",
-  "thread_pool.cc",
-  "threads.cc",
-  "tick_count.cc",
-  "timezone.cc",
-  "uxtheme.cc",
-  "winwrap.h",
-  "winwrap_version.h",
+  "shell32/shell32.cc",
+  "uxtheme/uxtheme.cc",
 ]
 
 shared_library("winwrap_shared") {
@@ -121,8 +122,8 @@ shared_library("winwrap_shared") {
   # winwrap_dll.cc contains functions only a DLL would want.
   # .rc is for embedded version info.
   sources = _winwrap_sources + [
-              "dll/winwrap.rc",
-              "dll/winwrap_dll.cc",
+              "base/dll/winwrap.rc",
+              "base/dll/winwrap_dll.cc",
             ]
 
   # //build/config:common_deps depends on winwrap_lib, and every
@@ -135,8 +136,8 @@ shared_library("winwrap_shared") {
   # Exports the public Win32 names, aliased onto the ww_ implementations,
   # so the generated import library satisfies __imp_<name> and the linker
   # binds to winwrap.dll instead of kernel32.
-  inputs = [ "dll/winwrap.def" ]
-  ldflags = [ "/DEF:" + rebase_path("dll/winwrap.def", root_build_dir) ]
+  inputs = [ "base/dll/winwrap.def" ]
+  ldflags = [ "/DEF:" + rebase_path("base/dll/winwrap.def", root_build_dir) ]
 
   configs += [ ":winwrap_private_config" ]
   public_configs = [ "../:winwrap_public_config" ]

@@ -43,7 +43,7 @@
 // rather than warning.
 //
 // Not in winwrap.h: that header declares the ww_* stand-ins, and this is not
-// one. See src/registry.cc for why it exists as a separate entry point.
+// one. See src/advapi32/registry.cc for why it exists as a separate entry point.
 extern "C" LSTATUS APIENTRY winwrap_RegGetValueFallbackW(HKEY hkey,
                                                          LPCWSTR lpSubKey,
                                                          LPCWSTR lpValue,
@@ -54,7 +54,7 @@ extern "C" LSTATUS APIENTRY winwrap_RegGetValueFallbackW(HKEY hkey,
 
 // winwrap's own task dialog, which TestTaskDialog drives directly: the Win32
 // name reaches it only where comctl32 has none of its own. See
-// src/task_dialog.cc.
+// src/comctl32/task_dialog.cc.
 extern "C" HRESULT WINAPI winwrap_TaskDialogIndirectFallback(const TASKDIALOGCONFIG* pTaskConfig,
                                                              int* pnButton,
                                                              int* pnRadioButton,
@@ -1088,7 +1088,7 @@ namespace {
 
     if (!SystemHas(L"advapi32.dll", "EventSetInformation")) {
       // winwrap answered. ERROR_NOT_SUPPORTED and deliberately not the
-      // ERROR_INVALID_HANDLE above -- see src/etw.cc for why the two siblings
+      // ERROR_INVALID_HANDLE above -- see src/advapi32/etw.cc for why the two siblings
       // differ, which comes down to Vista and 7 having a real EventRegister
       // where XP has none.
       CHECK(info == ERROR_NOT_SUPPORTED,

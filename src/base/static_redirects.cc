@@ -383,7 +383,7 @@ WINWRAP_REDIRECT(GetCurrentProcessExplicitAppUserModelID, 4);
 // --- msvcrt.dll: the secure string functions, missing on XP ----------------
 //
 // A different DLL and a different calling convention from everything above,
-// and compiled only where crt/crt_secure.h says they are wanted: a MinGW
+// and compiled only where msvcrt/crt_secure.h says they are wanted: a MinGW
 // build whose C runtime is msvcrt.dll. See that header for why no other build
 // imports these.
 //

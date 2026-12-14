@@ -31,7 +31,7 @@
 
 // The msvcrt.dll functions, which are not Win32 and have a header of their
 // own. It declares nothing unless this is a MinGW build against msvcrt.dll.
-#include "crt/crt_secure.h"
+#include "msvcrt/crt_secure.h"
 
 extern "C" {
 

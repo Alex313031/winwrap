@@ -17,4 +17,4 @@
 // assemble forwarders_<arch>.asm in place of static_redirects.cc.
 
 #define WINWRAP_PLAIN_NAMES_ONLY
-#include "../static_redirects.cc"
+#include "static_redirects.cc"

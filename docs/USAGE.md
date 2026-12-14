@@ -118,7 +118,7 @@ python3 tools\check_imports.py --min-os 5.01 example.exe
 It reads the import table and the subsystem version straight out of the PE and
 checks the two halves of the recipe against each other — that nothing winwrap
 covers is still bound to a system DLL, and that the subsystem floor is low
-enough. The covered-function list comes from `src/static_redirects.cc`, so it
+enough. The covered-function list comes from `src/base/static_redirects.cc`, so it
 cannot disagree with the library. There are no dependencies, and it does not
 have to run on Windows.
 
@@ -194,22 +194,25 @@ of what the old Windows has, and when a second program is likely to want it.
 cannot do everything the real function does: it says so, and fails in a way the
 caller already handles. A new one needs:
 
-1. the implementation, `ww_<Name>` in the source file for its area, handing
-   over to the system's own function wherever that exists;
-2. its declaration in `src/winwrap.h`;
-3. a `WINWRAP_REDIRECT(<Name>, <bytes>)` line in `src/static_redirects.cc`,
+1. the implementation, `ww_<Name>` in the source file for its area, in the
+   directory under `src/` named after the DLL the function belongs to
+   (`src/kernel32`, `src/uxtheme`, ...), handing over to the system's own
+   function wherever that exists. A new file has to be added to each build's
+   source list, and a new directory to the rules in `Makefile`;
+2. its declaration in `src/base/winwrap.h`;
+3. a `WINWRAP_REDIRECT(<Name>, <bytes>)` line in `src/base/static_redirects.cc`,
    where `<bytes>` is the x86 `__stdcall` argument size;
-4. an export line in `src/dll/winwrap.def`;
+4. an export line in `src/base/dll/winwrap.def`;
 5. `python3 tools/gen_forwarders.py`, which regenerates the MASM tables --
    slots and plain names both -- and the MinGW `.def` from those;
 6. a unit test in `test/winwrap_unittest.cc` — every shim has one;
 7. a row in `FUNCTION_LIST.md`, and an entry in `INCOMPLETE_FUNCS.md` if it
    does less than the real function.
 
-A function of `msvcrt.dll` rather than of Win32 goes in `src/crt` and takes
+A function of `msvcrt.dll` rather than of Win32 goes in `src/msvcrt` and takes
 a `WINWRAP_REDIRECT_CRT(<name>)` line, with no byte count because it is
 `__cdecl`. Steps 4 and 5 do not apply to it, and the header of
-`src/crt/crt_secure.h` says which builds compile it.
+`src/msvcrt/crt_secure.h` says which builds compile it.
 
 Pull requests for new functions are welcome. Say which program needed it and
 which Windows you ran the unit tests on; a shim that has only been compiled is
@@ -219,7 +222,7 @@ worth much less than one that has been run on the system it is for.
 Linking `winwrap.dll` instead changes two of the five steps:
 
 * **Step 2 does not apply.** The import library generated from
-  `src/dll/winwrap.def` exports the public Win32 names aliased onto the `ww_*`
+  `src/base/dll/winwrap.def` exports the public Win32 names aliased onto the `ww_*`
   implementations, so it supplies every `__imp_<name>` directly and there is
   nothing to force in.
 * **Step 4 does not apply** to your link line; the DLL carries advapi32 itself.
@@ -283,7 +286,7 @@ exact signature of the function it stands in for, is **not** on a consumer's
 include path — `winwrap_public_config` exposes `src/public` and nothing else.
 That is deliberate, so the only names offered are ones meant to be written. If
 you genuinely need one — to test a shim, or to take winwrap's behaviour
-deliberately on a current OS — add `src` to your own include path and include
+deliberately on a current OS — add `src` and `src/base` to your own include path and include
 `winwrap.h` directly. winwrap's own unit test does exactly that, in
 `test/BUILD.gn`.
 
@@ -300,7 +303,7 @@ For a list of other projects that use winwrap, see [CONSUMERS.md](CONSUMERS.md).
 This is how winwrap is able to be built in tree using Chromium's native tools, and linked
 to all targets.
 
-Sync it to `//third_party/winwrap` — `BUILD.gn` and `winwrap.gni` ship in this
+Sync it to `//third_party/winwrap` — `BUILD.gn` and `src/winwrap.gni` ship in this
 repository, so they are in place after any `gclient sync` — then turn it on with
 the two arguments described in
 [BUILDING.md](./BUILDING.md#using-chromiumelectrons-gn-system):
@@ -348,7 +351,7 @@ five steps above reappear here:
   redirects applying to itself, the DLL would import from kernel32 the very
   functions it exists to supply, and fail to load on XP before any of this runs.
 
-The GN build is also the one place `src/static_redirects.cc` is compiled rather
+The GN build is also the one place `src/base/static_redirects.cc` is compiled rather
 than the generated `.asm` pair, since Chromium and Electron build with clang-cl
 regardless; [BUILDING.md](./BUILDING.md#msvc) has the detail on why that table
 exists twice.

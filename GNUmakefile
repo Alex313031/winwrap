@@ -31,7 +31,7 @@
 # compared line for line.
 #
 # What differs is the redirect table. MSVC cannot compile
-# src/static_redirects.cc, which names its symbols with asm labels, and
+# src/base/static_redirects.cc, which names its symbols with asm labels, and
 # assembles src/asm/forwarders_<arch>.asm in its place. GCC can, so this build
 # compiles the .cc and never touches the .asm.
 #
@@ -142,7 +142,7 @@ endif
 # have no surprising dependencies. -Wall -Wextra stands in for /W4.
 CXXFLAGS := -std=c++17 -Wall -Wextra -fno-exceptions -fno-rtti \
 	$(FORMDEF) -DUSING_WINWRAP -DUNICODE -D_UNICODE \
-	$(TARGETDEFS) -Isrc $(OPTFLAGS)
+	$(TARGETDEFS) -Isrc -Isrc/base $(OPTFLAGS)
 
 # Every source except winwrap_dll.cc, which holds what only a DLL wants.
 # static_redirects.cc is in the list, unlike the Makefile's: see the top.
@@ -150,54 +150,56 @@ CXXFLAGS := -std=c++17 -Wall -Wextra -fno-exceptions -fno-rtti \
 # rather than their import slots -- and an ordinary archive member, extracted
 # when a name is referenced rather than forced in by the anchor.
 SOURCES := \
-	cancel_io \
-	condition_variable \
-	critical_section \
-	crt_secure \
-	dbghelp \
-	directories \
-	dispatch \
-	dwm \
-	etw \
-	extra \
-	fibers \
-	files \
-	fls \
-	init_once \
-	io_completion \
-	loader \
-	locale \
-	lock_family \
-	misc \
-	net \
-	parking_lot \
-	pipes \
-	plain_names \
-	process \
-	registry \
-	shell32 \
-	srwlock \
-	static_redirects \
-	sync_objects \
-	system \
-	task_dialog \
-	thread_pool \
-	threads \
-	tick_count \
-	timezone \
-	uxtheme
+	advapi32/etw \
+	advapi32/registry \
+	base/dispatch \
+	base/extra \
+	base/plain_names \
+	base/static_redirects \
+	comctl32/task_dialog \
+	dbghelp/dbghelp \
+	dwmapi/dwm \
+	iphlpapi/net \
+	kernel32/cancel_io \
+	kernel32/directories \
+	kernel32/files \
+	kernel32/io_completion \
+	kernel32/loader \
+	kernel32/locale \
+	kernel32/misc \
+	kernel32/pipes \
+	kernel32/process \
+	kernel32/srwlock \
+	kernel32/sync_objects \
+	kernel32/threads/condition_variable \
+	kernel32/threads/critical_section \
+	kernel32/threads/fibers \
+	kernel32/threads/fls \
+	kernel32/threads/init_once \
+	kernel32/threads/lock_family \
+	kernel32/threads/parking_lot \
+	kernel32/threads/thread_pool \
+	kernel32/threads/threads \
+	kernel32/tick_count \
+	kernel32/timezone \
+	msvcrt/crt_secure \
+	ntdll/system \
+	shell32/shell32 \
+	uxtheme/uxtheme
 
-OBJECTS := $(SOURCES:%=$(OBJDIR)/%.o)
+# The objects land flat in $(OBJDIR), named after the file alone, so no two
+# sources may share a file name, whatever their directories.
+OBJECTS := $(addprefix $(OBJDIR)/,$(addsuffix .o,$(notdir $(SOURCES))))
 
 HEADERS := \
-	src/crt/crt_secure.h \
-	src/dispatch.h \
-	src/framework.h \
-	src/lock_family.h \
-	src/parking_lot.h \
+	src/msvcrt/crt_secure.h \
+	src/base/dispatch.h \
+	src/base/framework.h \
+	src/kernel32/threads/lock_family.h \
+	src/kernel32/threads/parking_lot.h \
 	src/public/winwrap_public.h \
-	src/winwrap.h \
-	src/winwrap_version.h
+	src/base/winwrap.h \
+	src/base/winwrap_version.h
 
 STATICLIB := $(OUTDIR)/libwinwrap.a
 SHAREDLIB := $(OUTDIR)/winwrap.dll
@@ -233,7 +235,7 @@ TESTDEFS := -D_WIN32_WINNT=0x0A00 -DNTDDI_VERSION=0x0A000000 -DWINVER=0x0A00
 
 TESTCXXFLAGS := -std=c++17 -Wall -Wextra $(FORMDEF) -DWINWRAP_TEST \
 	-DUSING_WINWRAP -DUNICODE -D_UNICODE $(TESTDEFS) \
-	-Isrc -Isrc/public -Itest $(OPTFLAGS)
+	-Isrc -Isrc/base -Isrc/public -Itest $(OPTFLAGS)
 
 # The Makefile's TESTLIBS: advapi32 for the registry test, user32 for
 # wsprintfW, ole32 for CoTaskMemFree, shell32 for SHGetFolderPathW.
@@ -245,10 +247,10 @@ TESTLIBS := -ladvapi32 -luser32 -lole32 -lshell32
 # the import library is built separately by dlltool, which keeps the suffix on
 # the symbols a call site references. See the header of that file.
 ifeq ($(ARCH),x64)
-DEFFILE  := src/dll/winwrap.def
+DEFFILE  := src/base/dll/winwrap.def
 DLLFLAGS := -Wl,--out-implib,$(IMPLIB)
 else
-DEFFILE  := src/dll/winwrap_gnu_x86.def
+DEFFILE  := src/base/dll/winwrap_gnu_x86.def
 DLLFLAGS := -Wl,--kill-at
 endif
 
@@ -339,34 +341,24 @@ ifneq ($(ARCH),x64)
 	$(DLLTOOL) -k -d $(DEFFILE) -D winwrap.dll -l $(IMPLIB)
 endif
 
-$(OBJDIR)/%.o: src/%.cc $(HEADERS)
-	@$(call MKDIR,$(OBJDIR))
-	$(CXX) -c $(CXXFLAGS) -o $@ $<
+# One rule for every source, wherever under src/ it is: vpath finds it by
+# file name in the directories the sources are listed under, and in
+# src/base/dll for winwrap_dll.cc, which is not in the list.
+vpath %.cc $(sort $(addprefix src/,$(dir $(SOURCES)))) src/base/dll
 
-# The same rule for the three subdirectories: src/asm for plain_names.cc,
-# src/crt for the msvcrt.dll functions and src/dll for winwrap_dll.cc. The
-# objects still land flat in $(OBJDIR).
-$(OBJDIR)/%.o: src/crt/%.cc $(HEADERS)
-	@$(call MKDIR,$(OBJDIR))
-	$(CXX) -c $(CXXFLAGS) -o $@ $<
-
-$(OBJDIR)/%.o: src/asm/%.cc $(HEADERS)
-	@$(call MKDIR,$(OBJDIR))
-	$(CXX) -c $(CXXFLAGS) -o $@ $<
-
-$(OBJDIR)/%.o: src/dll/%.cc $(HEADERS)
+$(OBJDIR)/%.o: %.cc $(HEADERS)
 	@$(call MKDIR,$(OBJDIR))
 	$(CXX) -c $(CXXFLAGS) -o $@ $<
 
 # The version resource. The same three inputs rc gets in the Makefile: the
 # form, the marker and the include directory.
-$(OBJDIR)/winwrap_res.o: src/dll/winwrap.rc src/winwrap_version.h
+$(OBJDIR)/winwrap_res.o: src/base/dll/winwrap.rc src/base/winwrap_version.h
 	@$(call MKDIR,$(OBJDIR))
-	$(WINDRES) $(FORMDEF) -DUSING_WINWRAP -Isrc -O coff -o $@ src/dll/winwrap.rc
+	$(WINDRES) $(FORMDEF) -DUSING_WINWRAP -Isrc -O coff -o $@ src/base/dll/winwrap.rc
 
 # The generated files are checked in, so this build needs no Python. This
 # target only verifies they agree with their sources. One of them,
-# src/dll/winwrap_gnu_x86.def, is this build's own input.
+# src/base/dll/winwrap_gnu_x86.def, is this build's own input.
 check-forwarders:
 	$(PYTHON) tools/gen_forwarders.py --check
 

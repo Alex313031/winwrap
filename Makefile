@@ -24,7 +24,7 @@
 # --- Why this exists alongside BUILD.gn and winwrap.gyp ---------------------
 #
 # The GN and GYP builds serve Chromium-derived trees, and both want clang-cl,
-# because src/static_redirects.cc names its symbols with Clang asm labels.
+# because src/base/static_redirects.cc names its symbols with Clang asm labels.
 # This build serves the other consumer: somebody with a current Visual Studio
 # who wants to target XP or Vista, with no Chromium in sight and no reason to
 # install a second compiler.
@@ -183,7 +183,7 @@ TARGETDEFS = /D_WIN32_WINNT=0x0501 /DNTDDI_VERSION=0x05010300 /DWINVER=0x0501
 # in force rather than 199711L, which is what MSVC says without it.
 CXXFLAGS = /nologo /c /W4 /std:c++17 /Zc:__cplusplus /GR- /EHs-c- \
 	$(FORMDEF) /DUSING_WINWRAP /DUNICODE /D_UNICODE \
-	$(TARGETDEFS) /I src /Fo$(OBJDIR)\ /Fd$(OBJDIR)\winwrap.pdb
+	$(TARGETDEFS) /I src /I src\base /Fo$(OBJDIR)\ /Fd$(OBJDIR)\winwrap.pdb
 
 # DEBUG is defined above, beside the output directory it also selects.
 #
@@ -250,13 +250,13 @@ OBJECTS = \
 	$(OBJDIR)\plain_names.obj
 
 HEADERS = \
-	src\dispatch.h \
-	src\framework.h \
-	src\lock_family.h \
-	src\parking_lot.h \
+	src\base\dispatch.h \
+	src\base\framework.h \
+	src\kernel32\threads\lock_family.h \
+	src\kernel32\threads\parking_lot.h \
 	src\public\winwrap_public.h \
-	src\winwrap.h \
-	src\winwrap_version.h
+	src\base\winwrap.h \
+	src\base\winwrap_version.h
 
 STATICLIB = $(OUTDIR)\winwrap.lib
 SHAREDLIB = $(OUTDIR)\winwrap.dll
@@ -313,7 +313,7 @@ FORCEREDIRECTS = /INCLUDE:$(ANCHOR)
 # winwrap.gyp and GNUmakefile all do. Nothing reads it yet.
 TESTFLAGS = /nologo /c /W4 /std:c++17 /Zc:__cplusplus /EHsc $(FORMDEF) \
 	/DWINWRAP_TEST /DUSING_WINWRAP /DUNICODE /D_UNICODE \
-	/I src /I src\public /I test \
+	/I src /I src\base /I src\public /I test \
 	$(OPTFLAGS) $(CRTFLAG) \
 	/Fo$(OBJDIR)\ /Fd$(OBJDIR)\winwrap_test.pdb
 
@@ -321,7 +321,7 @@ TESTFLAGS = /nologo /c /W4 /std:c++17 /Zc:__cplusplus /EHsc $(FORMDEF) \
 # TESTFLAGS without the three switches that only mean something to C++.
 TESTCFLAGS = /nologo /c /W4 $(FORMDEF) \
 	/DWINWRAP_TEST /DUSING_WINWRAP /DUNICODE /D_UNICODE \
-	/I src /I src\public /I test \
+	/I src /I src\base /I src\public /I test \
 	$(OPTFLAGS) $(CRTFLAG) \
 	/Fo$(OBJDIR)\ /Fd$(OBJDIR)\winwrap_test.pdb
 
@@ -428,22 +428,64 @@ $(STATICLIB): $(OBJECTS)
 # redirecting its own calls the DLL would import from kernel32 the very
 # functions it exists to supply, and fail to load on XP before any of its own
 # code runs.
-$(SHAREDLIB): $(OBJECTS) $(OBJDIR)\winwrap_dll.obj $(OBJDIR)\winwrap.res src\dll\winwrap.def
+$(SHAREDLIB): $(OBJECTS) $(OBJDIR)\winwrap_dll.obj $(OBJDIR)\winwrap.res src\base\dll\winwrap.def
 	@if not exist $(OUTDIR) mkdir $(OUTDIR)
-	link /nologo /DLL /OUT:$@ /DEF:src\dll\winwrap.def \
+	link /nologo /DLL /OUT:$@ /DEF:src\base\dll\winwrap.def \
 		/IMPLIB:$(OUTDIR)\winwrap.lib /DEBUG /PDB:$(OUTDIR)\winwrap.pdb \
 		$(SUBSYS) $(LIBS) \
 		$(OBJECTS) $(OBJDIR)\winwrap_dll.obj $(OBJDIR)\winwrap.res
 
-# Batch inference rule, so one cl invocation compiles everything that is out of
-# date rather than one per file.
-{src}.cc{$(OBJDIR)}.obj::
+# Batch inference rules, so one cl invocation compiles everything in a
+# directory that is out of date rather than one per file. An inference rule
+# names one directory, so each directory of sources has its own; a new
+# directory under src needs one added here. The objects land flat in
+# $(OBJDIR), so no two sources may share a file name. src\msvcrt has no rule:
+# no MSVC build compiles it, see src\msvcrt\crt_secure.h.
+{src\advapi32}.cc{$(OBJDIR)}.obj::
 	@if not exist $(OBJDIR) mkdir $(OBJDIR)
 	cl $(CXXFLAGS) $<
 
-# The same rule for src\dll, which holds winwrap_dll.cc. An inference rule
-# names one directory, so the subdirectory needs its own.
-{src\dll}.cc{$(OBJDIR)}.obj::
+{src\base}.cc{$(OBJDIR)}.obj::
+	@if not exist $(OBJDIR) mkdir $(OBJDIR)
+	cl $(CXXFLAGS) $<
+
+{src\comctl32}.cc{$(OBJDIR)}.obj::
+	@if not exist $(OBJDIR) mkdir $(OBJDIR)
+	cl $(CXXFLAGS) $<
+
+{src\dbghelp}.cc{$(OBJDIR)}.obj::
+	@if not exist $(OBJDIR) mkdir $(OBJDIR)
+	cl $(CXXFLAGS) $<
+
+{src\dwmapi}.cc{$(OBJDIR)}.obj::
+	@if not exist $(OBJDIR) mkdir $(OBJDIR)
+	cl $(CXXFLAGS) $<
+
+{src\iphlpapi}.cc{$(OBJDIR)}.obj::
+	@if not exist $(OBJDIR) mkdir $(OBJDIR)
+	cl $(CXXFLAGS) $<
+
+{src\kernel32}.cc{$(OBJDIR)}.obj::
+	@if not exist $(OBJDIR) mkdir $(OBJDIR)
+	cl $(CXXFLAGS) $<
+
+{src\kernel32\threads}.cc{$(OBJDIR)}.obj::
+	@if not exist $(OBJDIR) mkdir $(OBJDIR)
+	cl $(CXXFLAGS) $<
+
+{src\ntdll}.cc{$(OBJDIR)}.obj::
+	@if not exist $(OBJDIR) mkdir $(OBJDIR)
+	cl $(CXXFLAGS) $<
+
+{src\shell32}.cc{$(OBJDIR)}.obj::
+	@if not exist $(OBJDIR) mkdir $(OBJDIR)
+	cl $(CXXFLAGS) $<
+
+{src\uxtheme}.cc{$(OBJDIR)}.obj::
+	@if not exist $(OBJDIR) mkdir $(OBJDIR)
+	cl $(CXXFLAGS) $<
+
+{src\base\dll}.cc{$(OBJDIR)}.obj::
 	@if not exist $(OBJDIR) mkdir $(OBJDIR)
 	cl $(CXXFLAGS) $<
 
@@ -455,9 +497,9 @@ $(OBJDIR)\plain_names.obj: src\asm\plain_names_$(ARCH).asm
 	@if not exist $(OBJDIR) mkdir $(OBJDIR)
 	$(ASM) $(ASFLAGS) /Fo$@ src\asm\plain_names_$(ARCH).asm
 
-$(OBJDIR)\winwrap.res: src\dll\winwrap.rc src\winwrap_version.h
+$(OBJDIR)\winwrap.res: src\base\dll\winwrap.rc src\base\winwrap_version.h
 	@if not exist $(OBJDIR) mkdir $(OBJDIR)
-	rc /nologo $(FORMDEF) /DUSING_WINWRAP /fo$@ /I src src\dll\winwrap.rc
+	rc /nologo $(FORMDEF) /DUSING_WINWRAP /fo$@ /I src /I src\base src\base\dll\winwrap.rc
 
 # Every object depends on every header. The set is small and they include one
 # another freely, so tracking it per file would be precision without value.
