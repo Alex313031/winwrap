@@ -1,4 +1,4 @@
-# winwrap lib
+# winwrap lib <img src="assets/logo.png" height="40"/>
 
 Win32 Legacy support library, designed for Windows XP/Vista.
 
