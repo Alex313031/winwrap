@@ -53,6 +53,7 @@ EXPORTS
     FlsSetValue@8 = ww_FlsSetValue@8
     FlushProcessWriteBuffers@0 = ww_FlushProcessWriteBuffers@0
     FreeLibraryWhenCallbackReturns@8 = ww_FreeLibraryWhenCallbackReturns@8
+    GetApplicationRestartSettings@16 = ww_GetApplicationRestartSettings@16
     GetCurrencyFormatEx@24 = ww_GetCurrencyFormatEx@24
     GetCurrentProcessExplicitAppUserModelID@4 = ww_GetCurrentProcessExplicitAppUserModelID@4
     GetCurrentProcessorNumber@0 = ww_GetCurrentProcessorNumber@0

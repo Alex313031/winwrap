@@ -58,6 +58,7 @@ EXPORTS
     FreeLibraryWhenCallbackReturns = ww_FreeLibraryWhenCallbackReturns
     GetCurrencyFormatEx = ww_GetCurrencyFormatEx
     GetCurrentProcessExplicitAppUserModelID = ww_GetCurrentProcessExplicitAppUserModelID
+    GetApplicationRestartSettings = ww_GetApplicationRestartSettings
     GetCurrentProcessorNumber = ww_GetCurrentProcessorNumber
     GetDateFormatEx = ww_GetDateFormatEx
     GetDynamicTimeZoneInformation = ww_GetDynamicTimeZoneInformation

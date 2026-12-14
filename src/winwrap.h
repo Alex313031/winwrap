@@ -150,6 +150,11 @@ LSTATUS APIENTRY ww_RegGetValueW(HKEY hkey,
 // Manager to register with.
 HRESULT WINAPI ww_RegisterApplicationRestart(PCWSTR pwzCommandline, DWORD dwFlags);
 HRESULT WINAPI ww_UnregisterApplicationRestart(void);
+// GetApplicationRestartSettings: Vista+, and the same answer as those two.
+HRESULT WINAPI ww_GetApplicationRestartSettings(HANDLE hProcess,
+                                                PWSTR pwzCommandline,
+                                                PDWORD pcchSize,
+                                                PDWORD pdwFlags);
 
 // --- Fibers ----------------------------------------------------------------
 // Vista+. XP has fibers, just not these two on top of them.

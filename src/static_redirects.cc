@@ -224,6 +224,8 @@ WINWRAP_REDIRECT(EventRegister, 16);
 WINWRAP_REDIRECT(EventUnregister, 8);
 WINWRAP_REDIRECT(RegisterApplicationRestart, 8);
 WINWRAP_REDIRECT(UnregisterApplicationRestart, 0);
+// A handle and three pointers.
+WINWRAP_REDIRECT(GetApplicationRestartSettings, 16);
 
 WINWRAP_REDIRECT(ConvertThreadToFiberEx, 8);
 WINWRAP_REDIRECT(CreateFiberEx, 20);

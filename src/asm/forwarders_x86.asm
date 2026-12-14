@@ -56,6 +56,7 @@ EXTERN _ww_EventRegister@16 : PROC
 EXTERN _ww_EventUnregister@8 : PROC
 EXTERN _ww_RegisterApplicationRestart@8 : PROC
 EXTERN _ww_UnregisterApplicationRestart@0 : PROC
+EXTERN _ww_GetApplicationRestartSettings@16 : PROC
 EXTERN _ww_ConvertThreadToFiberEx@8 : PROC
 EXTERN _ww_CreateFiberEx@20 : PROC
 EXTERN _ww_IsThreadAFiber@0 : PROC
@@ -170,6 +171,8 @@ PUBLIC __imp__RegisterApplicationRestart@8
 __imp__RegisterApplicationRestart@8 dd _ww_RegisterApplicationRestart@8
 PUBLIC __imp__UnregisterApplicationRestart@0
 __imp__UnregisterApplicationRestart@0 dd _ww_UnregisterApplicationRestart@0
+PUBLIC __imp__GetApplicationRestartSettings@16
+__imp__GetApplicationRestartSettings@16 dd _ww_GetApplicationRestartSettings@16
 PUBLIC __imp__ConvertThreadToFiberEx@8
 __imp__ConvertThreadToFiberEx@8 dd _ww_ConvertThreadToFiberEx@8
 PUBLIC __imp__CreateFiberEx@20

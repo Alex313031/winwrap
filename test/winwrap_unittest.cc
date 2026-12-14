@@ -2347,7 +2347,8 @@ namespace {
   }
 
   void TestErrorModeAndRestart() {
-    std::wcout << L"  GetErrorMode, RegisterApplicationRestart" << std::endl;
+    std::wcout << L"  GetErrorMode, RegisterApplicationRestart, GetApplicationRestartSettings"
+               << std::endl;
 
     const UINT original = ::GetErrorMode();
 
@@ -2414,8 +2415,24 @@ namespace {
       CHECK(FAILED(hr), L"RegisterApplicationRestart reported success (" << Hex(hr) << L")");
       hr = ::UnregisterApplicationRestart();
       CHECK(FAILED(hr), L"UnregisterApplicationRestart reported success (" << Hex(hr) << L")");
+      // And nothing to read back, with the buffer left as it was.
+      wchar_t command_line[64] = L"untouched";
+      DWORD length             = 64;
+      DWORD flags              = 0xABCD;
+      hr = ::GetApplicationRestartSettings(::GetCurrentProcess(), command_line, &length, &flags);
+      CHECK(FAILED(hr), L"GetApplicationRestartSettings reported success (" << Hex(hr) << L")");
+      CHECK(wcscmp(command_line, L"untouched") == 0 && length == 64 && flags == 0xABCD,
+            L"GetApplicationRestartSettings failed but wrote through its pointers");
     } else {
       CHECK(SUCCEEDED(hr), L"the system's RegisterApplicationRestart failed (" << Hex(hr) << L")");
+      // What was just registered, read back through the third of the family.
+      wchar_t command_line[64] = {};
+      DWORD length             = 64;
+      DWORD flags              = 0xABCD;
+      hr = ::GetApplicationRestartSettings(::GetCurrentProcess(), command_line, &length, &flags);
+      CHECK(SUCCEEDED(hr) && wcscmp(command_line, L"--restarted") == 0 && flags == 0,
+            L"the system's GetApplicationRestartSettings returned "
+                << Hex(hr) << L" with \"" << Printable(command_line) << L"\" and flags " << flags);
       hr = ::UnregisterApplicationRestart();
       CHECK(SUCCEEDED(hr),
             L"the system's UnregisterApplicationRestart failed (" << Hex(hr) << L")");

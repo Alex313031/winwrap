@@ -51,4 +51,32 @@ HRESULT WINAPI ww_UnregisterApplicationRestart(void) {
   return E_NOTIMPL;
 }
 
+// What RegisterApplicationRestart last registered for a process: the command
+// line and the flags. kernel32, Vista.
+//
+// The same answer as the two above, for the reason given on the second. The
+// real function has an error for a process that never registered, which is
+// HRESULT_FROM_WIN32(ERROR_NOT_FOUND) and would be true of every process on
+// XP. It is not used, because it says the facility exists and this process
+// has not used it, where the other two say there is no facility. A caller
+// that tests for exactly that code, to tell "not registered" from "could not
+// ask", takes its error path here.
+//
+// Nothing is written through the three pointers.
+HRESULT WINAPI ww_GetApplicationRestartSettings(HANDLE hProcess,
+                                                PWSTR pwzCommandline,
+                                                PDWORD pcchSize,
+                                                PDWORD pdwFlags) {
+  // Hand straight over where Windows has this itself.
+  if (const auto system_fn =
+          WW_TRYFUNC(::winwrap::Module::hKernel32, GetApplicationRestartSettings)) {
+    return system_fn(hProcess, pwzCommandline, pcchSize, pdwFlags);
+  }
+  UNREFERENCED_PARAMETER(hProcess);
+  UNREFERENCED_PARAMETER(pwzCommandline);
+  UNREFERENCED_PARAMETER(pcchSize);
+  UNREFERENCED_PARAMETER(pdwFlags);
+  return E_NOTIMPL;
+}
+
 } // extern "C"
