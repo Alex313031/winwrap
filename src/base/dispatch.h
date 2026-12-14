@@ -45,21 +45,21 @@ namespace winwrap {
   // not here, because they are deliberately not taken from the system
   // directory: comctl32.dll, see comctl32/task_dialog.cc, and dbghelp.dll, see
   // dbghelp/dbghelp.cc.
-  inline constexpr wchar_t kKernel32[] = L"kernel32.dll";
-  inline constexpr wchar_t kUser32[]   = L"user32.dll";
-  inline constexpr wchar_t kAdvapi32[] = L"advapi32.dll";
-  inline constexpr wchar_t kNtDll[]    = L"ntdll.dll";
-  inline constexpr wchar_t kShell32[]  = L"shell32.dll";
-  inline constexpr wchar_t kIphlpapi[] = L"iphlpapi.dll";
-  inline constexpr wchar_t kDwmapi[]   = L"dwmapi.dll";
-  inline constexpr wchar_t kUxTheme[]  = L"uxtheme.dll";
-  inline constexpr wchar_t kGdi32[]    = L"gdi32.dll";
-  inline constexpr wchar_t kOle32[]    = L"ole32.dll";
-  inline constexpr wchar_t kPsapi[]    = L"psapi.dll";
+  inline constexpr wchar_t kKernel32Dll[] = L"kernel32.dll";
+  inline constexpr wchar_t kUser32Dll[]   = L"user32.dll";
+  inline constexpr wchar_t kAdvapi32Dll[] = L"advapi32.dll";
+  inline constexpr wchar_t kNtdllDll[]    = L"ntdll.dll";
+  inline constexpr wchar_t kShell32Dll[]  = L"shell32.dll";
+  inline constexpr wchar_t kIphlpapiDll[] = L"iphlpapi.dll";
+  inline constexpr wchar_t kDwmapiDll[]   = L"dwmapi.dll";
+  inline constexpr wchar_t kUxThemeDll[]  = L"uxtheme.dll";
+  inline constexpr wchar_t kGdi32Dll[]    = L"gdi32.dll";
+  inline constexpr wchar_t kOle32Dll[]    = L"ole32.dll";
+  inline constexpr wchar_t kPsapiDll[]    = L"psapi.dll";
   // The C runtime that is part of Windows, for msvcrt/crt_secure.cc. Loaded in
   // any program that file is compiled into, since such a program imports its
   // whole C runtime from it.
-  inline constexpr wchar_t kMsvcrt[] = L"msvcrt.dll";
+  inline constexpr wchar_t kMsvcrtDll[] = L"msvcrt.dll";
 
   // Which of those a function comes from. An enum rather than the name at each
   // call site, so the module handle is cached once per DLL instead of once per

@@ -27,15 +27,15 @@ namespace winwrap {
     const wchar_t* ModuleName(Module module) {
       switch (module) {
         case Module::hKernel32:
-          return kKernel32;
+          return kKernel32Dll;
         case Module::hUser32:
-          return kUser32;
+          return kUser32Dll;
         case Module::hAdvapi32:
-          return kAdvapi32;
+          return kAdvapi32Dll;
         case Module::hNtDll:
-          return kNtDll;
+          return kNtdllDll;
         case Module::hMsvcrt:
-          return kMsvcrt;
+          return kMsvcrtDll;
         case Module::kCount:
           break;
       }
@@ -63,21 +63,21 @@ namespace winwrap {
     const wchar_t* LibraryName(Library library) {
       switch (library) {
         case Library::hShell32:
-          return kShell32;
+          return kShell32Dll;
         case Library::hIphlpapi:
-          return kIphlpapi;
+          return kIphlpapiDll;
         case Library::hDwmapi:
-          return kDwmapi;
+          return kDwmapiDll;
         case Library::hUxTheme:
-          return kUxTheme;
+          return kUxThemeDll;
         case Library::hUser32:
-          return kUser32;
+          return kUser32Dll;
         case Library::hGdi32:
-          return kGdi32;
+          return kGdi32Dll;
         case Library::hOle32:
-          return kOle32;
+          return kOle32Dll;
         case Library::hPsapi:
-          return kPsapi;
+          return kPsapiDll;
         case Library::kCount:
           break;
       }
