@@ -113,6 +113,11 @@
       <PreprocessorDefinitions>_WIN32_WINNT=0x0501;NTDDI_VERSION=0x05010300;WINVER=0x0501;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalIncludeDirectories>$(WinwrapRoot)src;$(WinwrapRoot)src\base;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <ProgramDataBaseFileName>$(IntDir)winwrap.pdb</ProgramDataBaseFileName>
+      <!-- DBGFLAGS: /Z7 for the static library, so that its debug information
+           is inside winwrap.lib and reaches whoever links it. The DLL keeps
+           /Zi from above; its winwrap.pdb is written by the link. The
+           Makefile says why at length. -->
+      <DebugInformationFormat Condition="'$(WinwrapForm)' != 'dll'">OldStyle</DebugInformationFormat>
     </ClCompile>
     <!-- /ignore:4221: a couple of translation units are legitimately empty
          on some configurations. -->

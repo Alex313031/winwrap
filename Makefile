@@ -183,7 +183,7 @@ TARGETDEFS = /D_WIN32_WINNT=0x0501 /DNTDDI_VERSION=0x05010300 /DWINVER=0x0501
 # in force rather than 199711L, which is what MSVC says without it.
 CXXFLAGS = /nologo /c /W4 /std:c++17 /Zc:__cplusplus /GR- /EHs-c- \
 	$(FORMDEF) /DUSING_WINWRAP /DUNICODE /D_UNICODE \
-	$(TARGETDEFS) /I src /I src\base /Fo$(OBJDIR)\ /Fd$(OBJDIR)\winwrap.pdb
+	$(TARGETDEFS) /Fo$(OBJDIR)\ /I src /I src\base
 
 # DEBUG is defined above, beside the output directory it also selects.
 #
@@ -192,14 +192,36 @@ CXXFLAGS = /nologo /c /W4 /std:c++17 /Zc:__cplusplus /GR- /EHs-c- \
 # is two CRTs in one image, which the linker reports as a pile of duplicate
 # symbols if you are lucky.
 !IF "$(DEBUG)" != "0"
-OPTFLAGS = /Od /Zi /D_DEBUG
+OPTFLAGS = /Od /D_DEBUG
 CRTFLAG  = /MTd
 !ELSE
-OPTFLAGS = /O2 /Oi /Zi /DNDEBUG
+OPTFLAGS = /O2 /Oi /DNDEBUG
 CRTFLAG  = /MT
 !ENDIF
 
-CXXFLAGS = $(CXXFLAGS) $(OPTFLAGS) $(CRTFLAG)
+# Where the library's debug information goes, which depends on the form
+# because of who reads it. Release and debug builds alike have it.
+#
+# The static form uses /Z7, which puts it in the objects and so inside
+# winwrap.lib itself. A static library has no .pdb of its own to ship: with
+# /Zi each object only names the compiler's .pdb by the path it had on the
+# machine that built it, so a consumer linking a winwrap.lib from somewhere
+# else gets warning LNK4099 and no symbols for winwrap's code. With /Z7 the
+# consumer's linker finds everything in the library and writes it into the
+# consumer's own .pdb.
+#
+# The shared form uses /Zi. Its debug information ends up in winwrap.pdb
+# beside winwrap.dll, written by the link below, and that file is the one to
+# keep with the DLL. The compiler's own .pdb under obj\ is only an
+# intermediate.
+!IFDEF SHARED
+DBGFLAGS = /Zi /Fd$(OBJDIR)\winwrap.pdb
+!ELSE
+DBGFLAGS = /Z7
+!ENDIF
+
+CXXFLAGS = $(CXXFLAGS) $(OPTFLAGS) $(DBGFLAGS) $(CRTFLAG)
+
 
 # Every source except static_redirects.cc and plain_names.cc, whose jobs
 # forwarders_$(ARCH).asm and plain_names_$(ARCH).asm do here, and
@@ -315,7 +337,7 @@ FORCEREDIRECTS = /INCLUDE:$(ANCHOR)
 TESTFLAGS = /nologo /c /W4 /std:c++17 /Zc:__cplusplus /EHsc $(FORMDEF) \
 	/DWINWRAP_TEST /DUSING_WINWRAP /DUNICODE /D_UNICODE \
 	/I src /I src\base /I src\public /I test \
-	$(OPTFLAGS) $(CRTFLAG) \
+	$(OPTFLAGS) /Zi $(CRTFLAG) \
 	/Fo$(OBJDIR)\ /Fd$(OBJDIR)\winwrap_test.pdb
 
 # The test's one C file, plain_names_test.c, which has to be C: see its header.
@@ -323,7 +345,7 @@ TESTFLAGS = /nologo /c /W4 /std:c++17 /Zc:__cplusplus /EHsc $(FORMDEF) \
 TESTCFLAGS = /nologo /c /W4 $(FORMDEF) \
 	/DWINWRAP_TEST /DUSING_WINWRAP /DUNICODE /D_UNICODE \
 	/I src /I src\base /I src\public /I test \
-	$(OPTFLAGS) $(CRTFLAG) \
+	$(OPTFLAGS) /Zi $(CRTFLAG) \
 	/Fo$(OBJDIR)\ /Fd$(OBJDIR)\winwrap_test.pdb
 
 # advapi32 for the registry test, user32 for wsprintfW, ole32 for
