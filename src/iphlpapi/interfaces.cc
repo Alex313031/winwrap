@@ -147,13 +147,12 @@ namespace {
     bool fits_     = true;
   };
 
-  std::atomic<void*> g_iphlpapi{nullptr};
   std::atomic<void*> g_index_to_luid{nullptr};
   std::atomic<void*> g_luid_to_name{nullptr};
   std::atomic<void*> g_get_if_entry{nullptr};
 
   HMODULE Iphlpapi() {
-    return ::winwrap::LoadSystemLibrary(g_iphlpapi, L"iphlpapi.dll");
+    return ::winwrap::LoadedLibrary(::winwrap::Library::hIphlpapi);
   }
 
 } // namespace

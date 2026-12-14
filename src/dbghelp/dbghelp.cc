@@ -28,7 +28,7 @@
 // whatever directory it came from, and by the time a search path is being
 // asked about that is the one the caller initialised; if there is none, the
 // search goes exactly as it would have for the delay-load thunk this stands
-// in for. That is why it does not use LoadSystemLibrary, which would insist
+// in for. That is why it does not use LoadedLibrary, which would insist
 // on System32's.
 //
 // LoadLibraryW even when the module is already there, and not

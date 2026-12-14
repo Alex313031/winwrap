@@ -22,7 +22,6 @@ namespace {
   using GetProcessImageFileNameWFn = DWORD(WINAPI*)(HANDLE, LPWSTR, DWORD);
   using GetModuleFileNameExWFn     = DWORD(WINAPI*)(HANDLE, HMODULE, LPWSTR, DWORD);
 
-  std::atomic<void*> g_psapi{nullptr};
   std::atomic<void*> g_image_file_name{nullptr};
   std::atomic<void*> g_module_file_name{nullptr};
 
@@ -303,7 +302,7 @@ BOOL WINAPI ww_QueryFullProcessImageNameW(HANDLE hProcess,
     return FALSE;
   }
 
-  const HMODULE psapi  = ::winwrap::LoadSystemLibrary(g_psapi, L"psapi.dll");
+  const HMODULE psapi  = ::winwrap::LoadedLibrary(::winwrap::Library::hPsapi);
   const auto get_image = reinterpret_cast<GetProcessImageFileNameWFn>(
       ::winwrap::ResolveFrom(g_image_file_name, psapi, "GetProcessImageFileNameW"));
   if (!get_image) {

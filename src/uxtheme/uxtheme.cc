@@ -61,18 +61,14 @@ namespace {
   constexpr int kThemeFont      = 210;  // TMT_FONT
   constexpr int kThemeTextColor = 3803; // TMT_TEXTCOLOR
 
-  std::atomic<void*> g_uxtheme{nullptr};
-  std::atomic<void*> g_user32{nullptr};
-  std::atomic<void*> g_gdi32{nullptr};
-
   HMODULE UxTheme() {
-    return ::winwrap::LoadSystemLibrary(g_uxtheme, L"uxtheme.dll");
+    return ::winwrap::LoadedLibrary(::winwrap::Library::hUxTheme);
   }
   HMODULE User32() {
-    return ::winwrap::LoadSystemLibrary(g_user32, L"user32.dll");
+    return ::winwrap::LoadedLibrary(::winwrap::Library::hUser32);
   }
   HMODULE Gdi32() {
-    return ::winwrap::LoadSystemLibrary(g_gdi32, L"gdi32.dll");
+    return ::winwrap::LoadedLibrary(::winwrap::Library::hGdi32);
   }
 
   // `name` from `module`, typed from its own declaration and looked up once.

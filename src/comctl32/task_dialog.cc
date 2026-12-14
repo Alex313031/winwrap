@@ -33,7 +33,7 @@
 // lives in the side-by-side store, chosen for a process whose manifest asks
 // for it. Only version 6 has task dialogs, on any Windows.
 //
-// So LoadSystemLibrary is the wrong tool: it loads by full path from the
+// So LoadedLibrary is the wrong tool: it loads by full path from the
 // system directory, which is version 5 by construction, and would report the
 // function absent on Windows 11. The lookup has to be by bare name, so the
 // activation context can answer it -- which is what the delay-load thunk this
@@ -199,12 +199,13 @@ namespace {
 #define WW_UI_USER32(X)                                                                        \
   X(AdjustWindowRectEx)                                                                        \
   X(BeginPaint)                                                                                \
-  X(CheckDlgButton) X(CreateWindowExW) X(DialogBoxIndirectParamW) X(DrawIconEx) X(DrawTextW)   \
-      X(EnableWindow) X(EndDialog) X(EndPaint) X(GetDC) X(GetDlgItem) X(GetMonitorInfoW)       \
-          X(GetSystemMetrics) X(GetWindowLongPtrW) X(GetWindowRect) X(IsDlgButtonChecked)      \
-              X(IsWindowEnabled) X(KillTimer) X(LoadIconW) X(LoadStringW) X(MonitorFromWindow) \
-                  X(ReleaseDC) X(SendMessageW) X(SetFocus) X(SetTimer) X(SetWindowLongPtrW)    \
-                      X(SetWindowPos) X(SetWindowTextW) X(SystemParametersInfoW)
+  X(CheckDlgButton)                                                                            \
+  X(CreateWindowExW) X(DialogBoxIndirectParamW) X(DrawIconEx) X(DrawTextW) X(EnableWindow)     \
+      X(EndDialog) X(EndPaint) X(GetDC) X(GetDlgItem) X(GetMonitorInfoW) X(GetSystemMetrics)   \
+          X(GetWindowLongPtrW) X(GetWindowRect) X(IsDlgButtonChecked) X(IsWindowEnabled)       \
+              X(KillTimer) X(LoadIconW) X(LoadStringW) X(MonitorFromWindow) X(ReleaseDC)       \
+                  X(SendMessageW) X(SetFocus) X(SetTimer) X(SetWindowLongPtrW) X(SetWindowPos) \
+                      X(SetWindowTextW) X(SystemParametersInfoW)
 
 #define WW_UI_GDI32(X) X(CreateFontIndirectW) X(DeleteObject) X(GetStockObject) X(SelectObject)
 
@@ -226,16 +227,14 @@ namespace {
     MbGetStringFn MB_GetString;
   };
 
-  std::atomic<void*> g_user32{nullptr};
-  std::atomic<void*> g_gdi32{nullptr};
   std::atomic<Ui*> g_ui{nullptr};
 
   const Ui* LoadUi() {
     if (Ui* ready = g_ui.load(std::memory_order_acquire)) {
       return ready;
     }
-    const HMODULE user32 = ::winwrap::LoadSystemLibrary(g_user32, L"user32.dll");
-    const HMODULE gdi32  = ::winwrap::LoadSystemLibrary(g_gdi32, L"gdi32.dll");
+    const HMODULE user32 = ::winwrap::LoadedLibrary(::winwrap::Library::hUser32);
+    const HMODULE gdi32  = ::winwrap::LoadedLibrary(::winwrap::Library::hGdi32);
     if (!user32 || !gdi32) {
       return nullptr;
     }
@@ -276,7 +275,7 @@ namespace {
 
   // By bare name and not cached; the top of the file says why.
   TaskDialogIndirectFn SystemTaskDialog() {
-    if (GetRealNTVersion() < 0x0600) {
+    if (GetRealNTVersion() < kWindowsVista) {
       return nullptr;
     }
     HMODULE comctl32 = ::GetModuleHandleW(L"comctl32.dll");

@@ -39,14 +39,23 @@
 
 namespace winwrap {
 
-  // The name of every DLL winwrap substitutes something from. Here rather than
-  // beside the code that loads each one, so there is a single place to read
-  // what the library reaches into.
+  // The name of every system DLL winwrap substitutes something from or builds
+  // a fallback on. Here rather than beside the code that uses each one, so
+  // there is a single place to read what the library reaches into. Two are
+  // not here, because they are deliberately not taken from the system
+  // directory: comctl32.dll, see comctl32/task_dialog.cc, and dbghelp.dll, see
+  // dbghelp/dbghelp.cc.
   inline constexpr wchar_t kKernel32[] = L"kernel32.dll";
   inline constexpr wchar_t kUser32[]   = L"user32.dll";
   inline constexpr wchar_t kAdvapi32[] = L"advapi32.dll";
   inline constexpr wchar_t kNtDll[]    = L"ntdll.dll";
   inline constexpr wchar_t kShell32[]  = L"shell32.dll";
+  inline constexpr wchar_t kIphlpapi[] = L"iphlpapi.dll";
+  inline constexpr wchar_t kDwmapi[]   = L"dwmapi.dll";
+  inline constexpr wchar_t kUxTheme[]  = L"uxtheme.dll";
+  inline constexpr wchar_t kGdi32[]    = L"gdi32.dll";
+  inline constexpr wchar_t kOle32[]    = L"ole32.dll";
+  inline constexpr wchar_t kPsapi[]    = L"psapi.dll";
   // The C runtime that is part of Windows, for msvcrt/crt_secure.cc. Loaded in
   // any program that file is compiled into, since such a program imports its
   // whole C runtime from it.
@@ -64,7 +73,7 @@ namespace winwrap {
   // delay-import those two. A WW_TRYFUNC against either would report "no such
   // function" to any process that had not happened to load the DLL yet, and
   // cache it -- which is a bug winwrap has had. They go through
-  // LoadSystemLibrary and ResolveFrom below instead.
+  // LoadedLibrary and ResolveFrom below instead.
   enum class Module { hKernel32, hUser32, hAdvapi32, hNtDll, hMsvcrt, kCount };
 
   // Stored in a slot when the running Windows has no such function. Any value
@@ -78,22 +87,40 @@ namespace winwrap {
   void* ResolveSlot(std::atomic<void*>& slot, Module module, const char* name);
 
   // The exception to "never loads anything", for the shims whose DLL their
-  // consumers delay-import: all of shell32.cc and interfaces.cc. A redirect means no delay
-  // thunk is generated for the function, so nothing else will load the DLL on
-  // the caller's behalf, and a GetModuleHandleW probe made before it arrived
-  // would answer "absent" for the life of the process. Calling one of those
-  // functions is a request for its DLL; these honour it the way the thunk
-  // would have. Neither goes through the Module table above, whose promise
-  // stays intact for everything that does.
+  // consumers delay-import: all of shell32.cc and interfaces.cc. A redirect
+  // means no delay thunk is generated for the function, so nothing else will
+  // load the DLL on the caller's behalf, and a GetModuleHandleW probe made
+  // before it arrived would answer "absent" for the life of the process.
+  // Calling one of those functions is a request for its DLL; these honour it
+  // the way the thunk would have. Neither goes through the Module table above,
+  // whose promise stays intact for everything that does.
   //
-  // Loads `file_name` from the system directory, once per slot, and returns
+  // The DLLs that are loaded on first use, where Module's are only looked
+  // for. The ones a shim's own function lives in (shell32, iphlpapi, dwmapi,
+  // uxtheme) and the ones a fallback draws on without the process being
+  // certain to have them (user32, gdi32, ole32, psapi). user32 is in both
+  // enums: Module::hUser32 asks whether it is there, this one brings it in.
+  enum class Library {
+    hShell32,
+    hIphlpapi,
+    hDwmapi,
+    hUxTheme,
+    hUser32,
+    hGdi32,
+    hOle32,
+    hPsapi,
+    kCount
+  };
+
+  // Loads the DLL from the system directory, once per process, and returns
   // the handle or null. By full path, so the name cannot be answered by a file
   // planted beside the executable. The reference is kept for the life of the
-  // process, as a static import's would be.
-  HMODULE LoadSystemLibrary(std::atomic<void*>& slot, const wchar_t* file_name);
+  // process, as a static import's would be. The handle is cached here, so a
+  // caller keeps none of its own.
+  HMODULE LoadedLibrary(Library library);
 
-  // GetProcAddress in a module obtained from LoadSystemLibrary, once per
-  // slot. Null if `module` is null or has no such export.
+  // GetProcAddress in a module obtained from LoadedLibrary, once per slot.
+  // Null if `module` is null or has no such export.
   void* ResolveFrom(std::atomic<void*>& slot, HMODULE module, const char* name);
 
 } // namespace winwrap

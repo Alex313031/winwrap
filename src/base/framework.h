@@ -91,4 +91,17 @@
 // that ntstatus.h's definitions are the ones in force.
 constexpr DWORD kStatusNoMemory = static_cast<DWORD>(STATUS_NO_MEMORY);
 
+// For comparison with GetRealNTVersion
+
+// constexpr uint32_t kWindowsNT    = 0x0400; // NT 4.0 (NT 4.0) UNUSED
+constexpr uint32_t kWindows2000  = 0x0500; // NT 5.0 (2000) UNUSED YET
+constexpr uint32_t kWindowsXP    = 0x0501; // NT 5.1 (XP)
+constexpr uint32_t kWindows2003  = 0x0502; // NT 5.2 (Server 2003/XP x64)
+constexpr uint32_t kWindowsVista = 0x0600; // NT 6.0 (Vista/Server 2008)
+constexpr uint32_t kWindows7     = 0x0601; // NT 6.1 (7/Server 2008 R2)
+constexpr uint32_t kWindows8     = 0x0602; // NT 6.2 (8/Server 2012)
+constexpr uint32_t kWindows8_1   = 0x0603; // NT 6.3 (8.1/Server 2012 R2)
+constexpr uint32_t kWindows10    = 0x0A00; // NT 10.0 (10/Server 2016-2022)
+// constexpr uint32_t kWindows11    = 0x0A00; // NT 10.0 (11/Server 2025) UNUSED
+
 #endif // WINWRAP_BASE_FRAMEWORK_H_

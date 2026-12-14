@@ -28,11 +28,8 @@ namespace {
   // Vista SDK on.
   constexpr HRESULT kCompositionDisabled = static_cast<HRESULT>(0x80263001L);
 
-  std::atomic<void*> g_dwmapi{nullptr};
-  std::atomic<void*> g_user32{nullptr};
-
   HMODULE DwmApi() {
-    return ::winwrap::LoadSystemLibrary(g_dwmapi, L"dwmapi.dll");
+    return ::winwrap::LoadedLibrary(::winwrap::Library::hDwmapi);
   }
 
   // dwmapi.dll's own `name`, typed from the shim, or nullptr below Vista.
@@ -73,7 +70,7 @@ HRESULT WINAPI ww_DwmGetColorizationColor(DWORD* pcrColorization, BOOL* pfOpaque
   const auto get_color = []() noexcept {
     static std::atomic<void*> slot{nullptr};
     return reinterpret_cast<GetSysColorFn>(::winwrap::ResolveFrom(
-        slot, ::winwrap::LoadSystemLibrary(g_user32, L"user32.dll"), "GetSysColor"));
+        slot, ::winwrap::LoadedLibrary(::winwrap::Library::hUser32), "GetSysColor"));
   }();
   if (!get_color) {
     return HRESULT_FROM_WIN32(ERROR_PROC_NOT_FOUND);

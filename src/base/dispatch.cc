@@ -21,7 +21,7 @@ namespace winwrap {
     //
     // "Throughout" means everything that resolves through this table. The
     // shims for delay-imported DLLs do not, and load their library instead:
-    // see LoadSystemLibrary below, and dispatch.h for why.
+    // see LoadedLibrary below, and dispatch.h for why.
     std::atomic<void*> g_modules[static_cast<size_t>(Module::kCount)];
 
     const wchar_t* ModuleName(Module module) {
@@ -57,6 +57,33 @@ namespace winwrap {
       return handle;
     }
 
+    // One cached handle per DLL that is loaded on first use.
+    std::atomic<void*> g_libraries[static_cast<size_t>(Library::kCount)];
+
+    const wchar_t* LibraryName(Library library) {
+      switch (library) {
+        case Library::hShell32:
+          return kShell32;
+        case Library::hIphlpapi:
+          return kIphlpapi;
+        case Library::hDwmapi:
+          return kDwmapi;
+        case Library::hUxTheme:
+          return kUxTheme;
+        case Library::hUser32:
+          return kUser32;
+        case Library::hGdi32:
+          return kGdi32;
+        case Library::hOle32:
+          return kOle32;
+        case Library::hPsapi:
+          return kPsapi;
+        case Library::kCount:
+          break;
+      }
+      return nullptr;
+    }
+
   } // namespace
 
   void* ResolveSlot(std::atomic<void*>& slot, Module module, const char* name) {
@@ -81,10 +108,15 @@ namespace winwrap {
     return result;
   }
 
-  HMODULE LoadSystemLibrary(std::atomic<void*>& slot, const wchar_t* file_name) {
-    void* cached = slot.load(std::memory_order_relaxed);
+  HMODULE LoadedLibrary(Library library) {
+    std::atomic<void*>& slot = g_libraries[static_cast<size_t>(library)];
+    void* cached             = slot.load(std::memory_order_relaxed);
     if (cached != nullptr) {
       return cached == kAbsent ? nullptr : static_cast<HMODULE>(cached);
+    }
+    const wchar_t* file_name = LibraryName(library);
+    if (file_name == nullptr) {
+      return nullptr;
     }
     // LoadLibraryW sets the last error on failure, and may on success; the
     // caller's is kept, for the reason ResolveSlot gives.

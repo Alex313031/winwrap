@@ -51,12 +51,11 @@
 
 namespace {
 
-  std::atomic<void*> g_shell32{nullptr};
   std::atomic<void*> g_set_app_id{nullptr};
   std::atomic<void*> g_get_app_id{nullptr};
 
   HMODULE Shell32() {
-    return ::winwrap::LoadSystemLibrary(g_shell32, L"shell32.dll");
+    return ::winwrap::LoadedLibrary(::winwrap::Library::hShell32);
   }
 
 } // namespace
@@ -314,7 +313,6 @@ namespace {
            memcmp(a.Data4, b.Data4, sizeof(a.Data4)) == 0;
   }
 
-  std::atomic<void*> g_ole32{nullptr};
   std::atomic<void*> g_known_folder_path{nullptr};
   std::atomic<void*> g_folder_path{nullptr};
   std::atomic<void*> g_task_alloc{nullptr};
@@ -342,7 +340,7 @@ extern "C" HRESULT WINAPI ww_SHGetKnownFolderPath(const GUID& rfid,
 
   const auto get_folder_path = reinterpret_cast<SHGetFolderPathWFn>(
       ::winwrap::ResolveFrom(g_folder_path, shell32, "SHGetFolderPathW"));
-  const HMODULE ole32   = ::winwrap::LoadSystemLibrary(g_ole32, L"ole32.dll");
+  const HMODULE ole32   = ::winwrap::LoadedLibrary(::winwrap::Library::hOle32);
   const auto task_alloc = reinterpret_cast<CoTaskMemAllocFn>(
       ::winwrap::ResolveFrom(g_task_alloc, ole32, "CoTaskMemAlloc"));
   if (!get_folder_path || !task_alloc) {
@@ -486,7 +484,6 @@ namespace {
   constexpr DWORD kNiifRespectQuietTime = 0x00000080;
   constexpr DWORD kNimSetVersion        = 0x00000004;
   constexpr UINT kNotifyIconVersion3    = 3;
-  constexpr uint32_t kWindowsVista      = 0x0600;
 
   std::atomic<void*> g_notify_icon{nullptr};
   std::atomic<void*> g_notify_icon_get_rect{nullptr};
