@@ -267,6 +267,35 @@ jobs:
             popd
           )
 
+      # What a build needs beside it to be used without the source tree, copied
+      # into each flavour's directory so that it travels with both the artifact
+      # and the release zips made from it:
+      #
+      #   LICENSE      the terms winwrap is redistributed under, which ask for
+      #                this text to go along with the binaries.
+      #   winwrap.h    the public header, src\public\winwrap.h: the few extra
+      #                functions a program may call by name. Nothing else in
+      #                winwrap needs a header at all.
+      #   winwrap.def  the DLL flavours only. The export table winwrap.dll was
+      #                linked from, for making an import library with another
+      #                toolchain: `lib /def:winwrap.def`, or dlltool.
+      #
+      # After the tests, so that nothing they were run against has changed, and
+      # with bash, which the runner has, for the sake of one loop.
+      - name: Add LICENSE, Header and .def
+        shell: bash
+        run: |
+          for arch in x86 x64; do
+            for dir in "out/$arch" "out/$arch/debug"; do
+              for form in static dll; do
+                [ -d "$dir/$form" ] || { echo "ERROR: $dir/$form is missing"; exit 1; }
+                cp LICENSE src/public/winwrap.h "$dir/$form/"
+              done
+              cp src/base/dll/winwrap.def "$dir/dll/"
+            done
+          done
+          ls -l out/x86/static out/x86/dll
+
       # out\ is uploaded directly, and deliberately not zipped first. GitHub
       # zips every artifact on the way out and again names the download after
       # the artifact, so compressing here produced a .zip holding one .zip --
@@ -385,6 +414,13 @@ jobs:
             echo "Automated build of winwrap $VERSION at commit ${{ github.sha }}"
             echo
             echo "Built with MSVC 2022 against Windows SDK ${{ env.WINDOWS_SDK }}."
+            echo
+            echo "One zip per architecture, form and configuration:"
+            echo "\`winwrap_<x86|x64>[_debug]_<static|dll>.zip\`. Each holds what is needed"
+            echo "to use that build without the winwrap source: \`winwrap.lib\` (the"
+            echo "library, or the import library of the DLL), \`winwrap.pdb\`, the public"
+            echo "header \`winwrap.h\` and the \`LICENSE\`; the DLL ones also \`winwrap.dll\`"
+            echo "and \`winwrap.def\`. \`winwrap_test.exe\` is the unit test that build passed."
             echo
             echo "----"
             git log -1 --format='%B'

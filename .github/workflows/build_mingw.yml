@@ -134,6 +134,29 @@ jobs:
             out/x64/dll/winwrap_test.exe \
             out/x64/dll/winwrap.dll
 
+      # What a build needs beside it to be used without the source tree, copied
+      # into each form's directory:
+      #
+      #   LICENSE      the terms winwrap is redistributed under, which ask for
+      #                this text to go along with the binaries.
+      #   winwrap.h    the public header, src/public/winwrap.h: the few extra
+      #                functions a program may call by name.
+      #   winwrap.def  the DLL forms only: the export table that DLL was linked
+      #                from, for making an import library. Always under this
+      #                name, though the x86 one is winwrap_gnu_x86.def in the
+      #                source tree: that is the file GNU ld and dlltool need
+      #                for 32-bit, and src/base/dll/README.md says why.
+      - name: Add LICENSE, Header and .def
+        run: |
+          for arch in x86 x64; do
+            for form in static dll; do
+              cp LICENSE src/public/winwrap.h "out/$arch/$form/"
+            done
+          done
+          cp src/base/dll/winwrap_gnu_x86.def out/x86/dll/winwrap.def
+          cp src/base/dll/winwrap.def         out/x64/dll/winwrap.def
+          ls -l out/x86/static out/x86/dll
+
       # Not the artifact of this workflow: only how the binaries reach the job
       # below, which is on another machine. Named for what it is, kept a day,
       # and deleted by that job once the tests have passed and the real
