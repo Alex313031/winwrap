@@ -6,20 +6,8 @@
 ; src/base/dll/winwrap.def. Do not edit. Change those and re-run the generator.
 ;
 ; winwrap.def for the 32-bit MinGW build, with every __stdcall name carrying
-; its @bytes suffix. Only GNUmakefile uses it, and only for x86.
-;
-; winwrap.def itself writes `GetTickCount64 = ww_GetTickCount64` and leaves
-; the linker to find _ww_GetTickCount64@0, which link.exe and lld-link do, and
-; to give the import library a symbol decorated the way call sites reference
-; it, which they also do. GNU ld does neither by itself: it wants the
-; decorated name spelled out, and the import library it would write beside
-; the DLL names its symbols exactly as the exports are named. So this file
-; spells the decoration out, the DLL is linked from it with --kill-at to
-; export the plain names Windows itself uses, and dlltool -k builds the
-; import library from it with the decorated symbols a call site needs.
-;
-; x64 has one calling convention and no decoration, so that build uses
-; winwrap.def as it stands.
+; its @bytes suffix, which GNU ld needs written out. Only GNUmakefile uses it,
+; and only for x86. README.md in this directory says why and how.
 
 LIBRARY winwrap.dll
 EXPORTS
