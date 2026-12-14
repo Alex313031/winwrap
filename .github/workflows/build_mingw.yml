@@ -1,0 +1,218 @@
+# Builds libwinwrap.a and winwrap.dll with MinGW-w64 using the GNUmakefile, as
+# a cross build from Linux, for both architectures, then checks the results
+# and runs the unit tests on Windows.
+#
+# Manual only, like the MSVC workflow and for the same reason.
+#
+# What this one is for that the MSVC one is not:
+#
+#   1. The GNUmakefile works with a MinGW that is not the author's. The
+#      toolchain here is the one Ubuntu packages -- an older GCC and older
+#      mingw-w64 headers than winwrap is developed with -- so a declaration
+#      that only a recent mingw-w64 has, or a construct only a recent GCC
+#      accepts, fails here and not on somebody else's machine.
+#   2. src/static_redirects.cc and src/asm/plain_names.cc are compiled. The
+#      MSVC builds assemble the generated .asm in place of both.
+#   3. src/crt, the msvcrt.dll functions, is built and tested at all. No MSVC
+#      build compiles it: see src/crt/crt_secure.h.
+#
+# Nothing here is published. The build output is an artifact of the run and
+# that is all; the ci-build prerelease is the MSVC workflow's. The artifact
+# is uploaded only once the unit tests have passed.
+
+name: Build Winwrap (MinGW)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build with MinGW
+    # Pinned, because the release of Ubuntu decides the version of MinGW, and
+    # the version of MinGW is what this workflow is testing against.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    # The short revision, for the test job to name artifacts with.
+    outputs:
+      short: ${{ steps.rev.outputs.short }}
+
+    steps:
+      - name: Checkout winwrap
+        uses: actions/checkout@v4
+
+      - name: Record Git Revision
+        id: rev
+        run: echo "short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      # Guards a generated, checked-in file. Cheap, and the only thing that
+      # would catch a WINWRAP_REDIRECT added to static_redirects.cc without
+      # regenerating the .asm -- which fails as a missing __imp_ slot much
+      # later, in somebody else's link. One of the generated files,
+      # src/dll/winwrap_gnu_x86.def, is this build's own input.
+      - name: Check generated forwarders are current
+        run: python3 tools/gen_forwarders.py --check
+
+      # Download upstream MinGW, not my fork, because this is for testing integration for other people
+      #
+      # Ubuntu's package: GCC and mingw-w64 as their projects release them,
+      # built against msvcrt.dll, which is the C runtime src/crt exists for.
+      # The versions are printed because they are what a failure further down
+      # has to be read against.
+      - name: Download MinGW
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mingw-w64 make
+          i686-w64-mingw32-g++ --version | head -n 1
+          x86_64-w64-mingw32-g++ --version | head -n 1
+          dpkg-query -W mingw-w64-common
+
+      # Every source, for both architectures, with warnings as errors. Nothing
+      # is linked, so it costs seconds and fails before four builds are started.
+      #
+      # Both widths because static_redirects.cc decorates its symbols
+      # differently for each, and both forms of the test because the two do
+      # not compile the same code: the fallbacks of src/crt are only reachable
+      # from the static one.
+      #
+      # The flags are the GNUmakefile's CXXFLAGS and TESTCXXFLAGS with -Werror
+      # added. The makefile itself does not use -Werror, since a warning from
+      # a compiler newer than any tried here should not stop a consumer's
+      # build; here it is how a new warning gets noticed at all.
+      - name: Syntax Check
+        run: |
+          LOW="-D_WIN32_WINNT=0x0501 -DNTDDI_VERSION=0x05010300 -DWINVER=0x0501"
+          NEW="-D_WIN32_WINNT=0x0A00 -DNTDDI_VERSION=0x0A000000 -DWINVER=0x0A00"
+          DEFS="-DUSING_WINWRAP -DUNICODE -D_UNICODE"
+          CHECK="-fsyntax-only -std=c++17 -Wall -Wextra -Werror"
+          for triple in i686-w64-mingw32 x86_64-w64-mingw32; do
+            echo "---- $triple"
+            for f in src/*.cc src/asm/*.cc src/crt/*.cc; do
+              $triple-g++ $CHECK -fno-exceptions -fno-rtti $DEFS -DWINWRAP_STATIC $LOW -Isrc "$f"
+            done
+            $triple-g++ $CHECK -fno-exceptions -fno-rtti $DEFS -DWINWRAP_DLL $LOW -Isrc src/dll/winwrap_dll.cc
+            for form in STATIC DLL; do
+              $triple-g++ $CHECK $DEFS -DWINWRAP_$form -DWINWRAP_TEST $NEW \
+                  -Isrc -Isrc/public -Itest test/winwrap_unittest.cc
+            done
+          done
+
+      # `make all` builds both forms and the test for each, for whichever
+      # architecture the named compiler targets, into out/<arch>/static and
+      # out/<arch>/dll.
+      - name: Build x86
+        run: make -j"$(nproc)" CROSS=i686-w64-mingw32- all
+
+      - name: Build x64
+        run: make -j"$(nproc)" CROSS=x86_64-w64-mingw32- all
+
+      - name: Show what was built
+        run: find out \( -name '*.a' -o -name '*.dll' -o -name '*.exe' \) -exec ls -l {} +
+
+      # The same check a consumer runs on its own program, on the test
+      # binaries and on winwrap.dll itself, which has to load on the old
+      # Windows before anything it provides can matter.
+      #
+      # For the shared form it also prints a note, not a failure, that the
+      # msvcrt.dll functions come from msvcrt.dll: winwrap.dll does not export
+      # those.
+      - name: Check Imports, x86
+        run: |
+          python3 tools/check_imports.py --min-os 5.01 \
+            out/x86/static/winwrap_test.exe \
+            out/x86/dll/winwrap_test.exe \
+            out/x86/dll/winwrap.dll
+
+      - name: Check Imports, x64
+        run: |
+          python3 tools/check_imports.py --min-os 5.02 \
+            out/x64/static/winwrap_test.exe \
+            out/x64/dll/winwrap_test.exe \
+            out/x64/dll/winwrap.dll
+
+      # Not the artifact of this workflow: only how the binaries reach the job
+      # below, which is on another machine. Named for what it is, kept a day,
+      # and deleted by that job once the tests have passed and the real
+      # artifact has been uploaded. obj/ is the intermediate objects and is
+      # left behind.
+      - name: Hand the build to the test job
+        uses: actions/upload-artifact@v4
+        with:
+          name: untested-winwrap-mingw-${{ steps.rev.outputs.short }}
+          path: |
+            out/**
+            !out/**/obj/**
+          if-no-files-found: error
+          retention-days: 1
+
+  # The unit tests, on Windows. A separate job because the build is a cross
+  # build and its machine cannot run what it made. Wine could, and is not
+  # used: it fails a number of these tests for reasons of its own, and it
+  # skips the one comparison only real Windows can make, of the src/crt
+  # fallbacks against msvcrt.dll's own functions.
+  #
+  # It is also the job that uploads the artifact, so that one exists only for
+  # a build whose tests passed.
+  test:
+    name: Run Unit Tests
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # To delete the build job's hand-over artifact, and for nothing else.
+      actions: write
+
+    steps:
+      - name: Download build output
+        uses: actions/download-artifact@v4
+        with:
+          name: untested-winwrap-mingw-${{ needs.build.outputs.short }}
+          path: out
+
+      # Each from its own directory, because the shared form needs the
+      # winwrap.dll beside it. The harness returns non-zero if any check
+      # failed, and `exit /b 1` on each keeps one passing form from hiding
+      # another that did not. The binaries are linked -static, so they need
+      # nothing from a MinGW installation.
+      - name: Run Unit Tests
+        shell: cmd
+        timeout-minutes: 10
+        run: |
+          for %%A in (x86 x64) do for %%F in (static dll) do (
+            echo.
+            echo ==== %%A %%F ====================================
+            pushd out\%%A\%%F || exit /b 1
+            winwrap_test.exe || (popd & echo FAILED: %%A %%F & exit /b 1)
+            popd
+          )
+
+      # out/ is uploaded directly and not zipped first, as in the MSVC
+      # workflow: GitHub zips every artifact on the way out. Only reached if
+      # every test above passed.
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: winwrap-mingw-${{ needs.build.outputs.short }}
+          path: out/**
+          if-no-files-found: error
+
+      # The hand-over artifact has done its job. After a failure this is not
+      # reached, and it stays for its one day: the binaries that failed are
+      # then the thing worth downloading.
+      - name: Delete the hand-over artifact
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="untested-winwrap-mingw-${{ needs.build.outputs.short }}"
+          id=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" \
+                 --jq ".artifacts[] | select(.name == \"$name\") | .id")
+          if [ -z "$id" ]; then
+            echo "No artifact named $name in this run; nothing to delete."
+            exit 0
+          fi
+          gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id"
+          echo "Deleted $name."

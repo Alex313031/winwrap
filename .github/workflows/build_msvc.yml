@@ -31,7 +31,7 @@
 #      debug build, which link different CRTs (/MT and /MTd) and so make
 #      different calls of their own through winwrap.
 
-name: Build Winwrap
+name: Build Winwrap (MSVC)
 
 on:
   workflow_dispatch:
@@ -226,7 +226,7 @@ jobs:
       # and 64-bit Windows begins at 5.02, which is as low as the linker goes
       # for that machine. check_imports.py reads the covered-function list out
       # of static_redirects.cc, so it cannot disagree with the library.
-      - name: Check imports, x86
+      - name: Check Imports, x86
         run: |
           python tools/check_imports.py --min-os 5.01 `
             out/x86/static/winwrap_test.exe `
@@ -234,7 +234,7 @@ jobs:
             out/x86/debug/static/winwrap_test.exe `
             out/x86/debug/dll/winwrap_test.exe
 
-      - name: Check imports, x64
+      - name: Check Imports, x64
         run: |
           python tools/check_imports.py --min-os 5.02 `
             out/x64/static/winwrap_test.exe `
@@ -252,7 +252,7 @@ jobs:
       # CRT reports a failed assertion in a message box by default, and on a
       # runner nobody is there to dismiss it: the test would sit until the
       # job's 60 minutes ran out. Ten is many times what all eight need.
-      - name: Run the unit tests
+      - name: Run Unit Tests
         shell: cmd
         timeout-minutes: 10
         run: |
@@ -346,7 +346,7 @@ jobs:
       # out/<arch>/debug/<form>. That directory is a sibling of the release
       # forms and not inside them, so zipping out/<arch>/static whole does not
       # take a debug build with it.
-      - name: Package each flavour
+      - name: Package .zips
         run: |
           mkdir -p dist
           for arch in x86 x64; do
