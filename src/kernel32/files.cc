@@ -25,12 +25,12 @@
 // ERROR_INVALID_PARAMETER, which is what Windows itself returns for a class
 // the running version does not know.
 
-// winwrap.h first, deliberately, against the usual order: it brings in
+// winwrap_base.h first, deliberately, against the usual order: it brings in
 // windows.h, and winternl.h pulls winnt.h without the target-architecture
 // macros windows.h establishes, so the other way round fails to compile with
 // "No Target Architecture".
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 namespace {
 

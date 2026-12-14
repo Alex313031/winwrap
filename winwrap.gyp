@@ -226,19 +226,20 @@
         'src/base/dispatch.h',
         'src/base/extra.cc',
         'src/base/framework.h',
-        'src/base/winwrap.h',
+        'src/base/winwrap_base.h',
         'src/base/winwrap_version.h',
         'src/comctl32/task_dialog.cc',
         'src/dbghelp/dbghelp.cc',
         'src/dwmapi/dwm.cc',
-        'src/iphlpapi/net.cc',
+        'src/iphlpapi/interfaces.cc',
         'src/kernel32/cancel_io.cc',
+        'src/kernel32/cpu.cc',
         'src/kernel32/directories.cc',
         'src/kernel32/files.cc',
         'src/kernel32/io_completion.cc',
         'src/kernel32/loader.cc',
         'src/kernel32/locale.cc',
-        'src/kernel32/misc.cc',
+        'src/kernel32/app_restart.cc',
         'src/kernel32/pipes.cc',
         'src/kernel32/process.cc',
         'src/kernel32/srwlock.cc',
@@ -256,9 +257,9 @@
         'src/kernel32/threads/threads.cc',
         'src/kernel32/tick_count.cc',
         'src/kernel32/timezone.cc',
-        'src/ntdll/system.cc',
-        'src/public/winwrap_public.h',
+        'src/public/winwrap.h',
         'src/shell32/shell32.cc',
+        'src/user32/user32.cc',
         'src/uxtheme/uxtheme.cc',
       ],
       'include_dirs': [
@@ -309,14 +310,14 @@
       'direct_dependent_settings': {
         # src/public and not src, matching winwrap_public_config in BUILD.gn,
         # so a consumer of either build system sees the same one header.
-        # Exposing src here instead would put winwrap.h on a GYP consumer's
+        # Exposing src here instead would put winwrap_base.h on a GYP consumer's
         # include path and not a GN one, and the documented
-        # #include "winwrap_public.h" would resolve in only one of them.
+        # #include "winwrap.h" would resolve in only one of them.
         #
         # The ww_* shims are reached through the import table rather than by
         # name -- a consumer never writes ww_GetTickCount64, it writes
         # GetTickCount64 and winwrap owns the __imp_ slot behind it -- so
-        # winwrap.h offers a consumer only names nobody should be calling.
+        # winwrap_base.h offers a consumer only names nobody should be calling.
         'include_dirs': [
           'src/public',
         ],
@@ -420,9 +421,9 @@
       ],
       # All three named here rather than leaning on the dependency, which
       # supplies src/public and nothing else -- that is the consumer's view,
-      # and this test is not a consumer: it includes <winwrap.h> to reach the
+      # and this test is not a consumer: it includes <winwrap_base.h> to reach the
       # ww_* shims by name. src/public is still listed because the test
-      # includes <winwrap_public.h> the way a consumer writes it, so that
+      # includes <winwrap.h> the way a consumer writes it, so that
       # moving that header out from under the public surface breaks the test
       # rather than passing quietly. Matches test/BUILD.gn, which names the
       # same three.

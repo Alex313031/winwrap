@@ -36,7 +36,7 @@
 
 #include "dispatch.h"
 #include "parking_lot.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 namespace {
 

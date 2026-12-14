@@ -2,10 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// Process-wide state: the error mode, and DPI awareness.
+// Process-wide state: the error mode, the write-buffer flush and the image
+// name. SetProcessDPIAware, which is user32's, is in user32/user32.cc.
 
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 namespace {
 
@@ -200,28 +201,6 @@ UINT WINAPI ww_GetErrorMode(void) {
   UINT previous = ::SetErrorMode(0);
   ::SetErrorMode(previous);
   return previous;
-}
-
-// Declare the process DPI aware. user32, Vista.
-//
-// Returns success, and that is not a polite fiction: XP has no DPI
-// virtualisation to opt out of. From Vista onward a process that has not said
-// this gets lied to -- GetSystemMetrics and the rest report scaled values and
-// the window is stretched by the compositor -- and SetProcessDPIAware turns
-// that off. XP never does any of it. Every process already sees real pixels
-// and real metrics, so the state the caller is asking for is the state it is
-// already in, and TRUE is the accurate answer rather than a convenient one.
-//
-// This is the opposite judgement to CreateSymbolicLinkW or the named pipe
-// process IDs, where success would have been a lie about something that had
-// not happened. The distinction is whether the postcondition holds, not
-// whether any work was done.
-BOOL WINAPI ww_SetProcessDPIAware(void) {
-  // Hand straight over where Windows has this itself.
-  if (const auto system_fn = WW_TRYFUNC(::winwrap::Module::hUser32, SetProcessDPIAware)) {
-    return system_fn();
-  }
-  return TRUE;
 }
 
 // Force a memory barrier on every processor running this process. kernel32,

@@ -199,7 +199,7 @@ caller already handles. A new one needs:
    (`src/kernel32`, `src/uxtheme`, ...), handing over to the system's own
    function wherever that exists. A new file has to be added to each build's
    source list, and a new directory to the rules in `Makefile`;
-2. its declaration in `src/base/winwrap.h`;
+2. its declaration in `src/base/winwrap_base.h`;
 3. a `WINWRAP_REDIRECT(<Name>, <bytes>)` line in `src/base/static_redirects.cc`,
    where `<bytes>` is the x86 `__stdcall` argument size;
 4. an export line in `src/base/dll/winwrap.def`;
@@ -244,7 +244,7 @@ Linking winwrap puts `src/public` on your include path, and that directory is
 the whole public surface:
 
 ```c++
-#include "winwrap_public.h"
+#include "winwrap.h"
 ```
 
 `USING_WINWRAP` is defined for anything that links winwrap, through
@@ -253,7 +253,7 @@ the whole public surface:
 test for it.
 
 #### Extra functions
-`winwrap_public.h` declares the handful of useful extra functions that winwrap
+`winwrap.h` declares the handful of useful extra functions that winwrap
 supplies (in its own right, rather than as stand-ins for Win32):
 
 | Function | Description |
@@ -281,13 +281,13 @@ Rarely wanted, and required by none of the above: the shims are reached through
 the import table, so you write `GetTickCount64` and winwrap owns the `__imp_`
 slot behind it.
 
-`winwrap.h`, which declares every implementation as `ww_<Win32Name>` with the
+`winwrap_base.h`, which declares every implementation as `ww_<Win32Name>` with the
 exact signature of the function it stands in for, is **not** on a consumer's
 include path — `winwrap_public_config` exposes `src/public` and nothing else.
 That is deliberate, so the only names offered are ones meant to be written. If
 you genuinely need one — to test a shim, or to take winwrap's behaviour
 deliberately on a current OS — add `src` and `src/base` to your own include path and include
-`winwrap.h` directly. winwrap's own unit test does exactly that, in
+`winwrap_base.h` directly. winwrap's own unit test does exactly that, in
 `test/BUILD.gn`.
 
 ### Working examples

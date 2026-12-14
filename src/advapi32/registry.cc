@@ -25,7 +25,7 @@
 // variant would be a conversion wrapper over this.
 
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 namespace {
 

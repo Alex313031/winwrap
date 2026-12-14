@@ -32,7 +32,7 @@
 // is what ICU uses the field for, to decide the user wants a fixed offset.
 
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 namespace {
 

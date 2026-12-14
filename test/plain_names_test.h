@@ -3,8 +3,8 @@
  * found in the LICENSE file.
  */
 
-#ifndef WINWRAP_PLAIN_NAMES_TEST_H_
-#define WINWRAP_PLAIN_NAMES_TEST_H_
+#ifndef WINWRAP_TEST_PLAIN_NAMES_TEST_H_
+#define WINWRAP_TEST_PLAIN_NAMES_TEST_H_
 
 /* What plain_names_test.c offers the unit test: two Win32 functions called
  * through a table of their addresses rather than through their import slots.
@@ -21,4 +21,4 @@ DWORD winwrap_test_table_processor_number(void);
 } /* extern "C" */
 #endif
 
-#endif /* WINWRAP_PLAIN_NAMES_TEST_H_ */
+#endif /* WINWRAP_TEST_PLAIN_NAMES_TEST_H_ */

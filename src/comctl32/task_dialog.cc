@@ -67,8 +67,8 @@
 // complete one and no lock is involved.
 
 #include "dispatch.h"
-#include "public/winwrap_public.h" // GetRealNTVersion
-#include "winwrap.h"
+#include "public/winwrap.h" // GetRealNTVersion
+#include "winwrap_base.h"
 
 namespace {
 

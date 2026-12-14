@@ -230,8 +230,8 @@ OBJECTS = \
 	$(OBJDIR)\loader.obj \
 	$(OBJDIR)\locale.obj \
 	$(OBJDIR)\lock_family.obj \
-	$(OBJDIR)\misc.obj \
-	$(OBJDIR)\net.obj \
+	$(OBJDIR)\app_restart.obj \
+	$(OBJDIR)\interfaces.obj \
 	$(OBJDIR)\parking_lot.obj \
 	$(OBJDIR)\pipes.obj \
 	$(OBJDIR)\process.obj \
@@ -239,12 +239,13 @@ OBJECTS = \
 	$(OBJDIR)\shell32.obj \
 	$(OBJDIR)\srwlock.obj \
 	$(OBJDIR)\sync_objects.obj \
-	$(OBJDIR)\system.obj \
+	$(OBJDIR)\cpu.obj \
 	$(OBJDIR)\task_dialog.obj \
 	$(OBJDIR)\thread_pool.obj \
 	$(OBJDIR)\threads.obj \
 	$(OBJDIR)\tick_count.obj \
 	$(OBJDIR)\timezone.obj \
+	$(OBJDIR)\user32.obj \
 	$(OBJDIR)\uxtheme.obj \
 	$(OBJDIR)\forwarders.obj \
 	$(OBJDIR)\plain_names.obj
@@ -254,8 +255,8 @@ HEADERS = \
 	src\base\framework.h \
 	src\kernel32\threads\lock_family.h \
 	src\kernel32\threads\parking_lot.h \
-	src\public\winwrap_public.h \
-	src\base\winwrap.h \
+	src\public\winwrap.h \
+	src\base\winwrap_base.h \
 	src\base\winwrap_version.h
 
 STATICLIB = $(OUTDIR)\winwrap.lib
@@ -473,11 +474,11 @@ $(SHAREDLIB): $(OBJECTS) $(OBJDIR)\winwrap_dll.obj $(OBJDIR)\winwrap.res src\bas
 	@if not exist $(OBJDIR) mkdir $(OBJDIR)
 	cl $(CXXFLAGS) $<
 
-{src\ntdll}.cc{$(OBJDIR)}.obj::
+{src\shell32}.cc{$(OBJDIR)}.obj::
 	@if not exist $(OBJDIR) mkdir $(OBJDIR)
 	cl $(CXXFLAGS) $<
 
-{src\shell32}.cc{$(OBJDIR)}.obj::
+{src\user32}.cc{$(OBJDIR)}.obj::
 	@if not exist $(OBJDIR) mkdir $(OBJDIR)
 	cl $(CXXFLAGS) $<
 
@@ -505,7 +506,7 @@ $(OBJDIR)\winwrap.res: src\base\dll\winwrap.rc src\base\winwrap_version.h
 # another freely, so tracking it per file would be precision without value.
 #
 # winwrap_dll.obj needs its own line: it is built only in the shared form and
-# so is deliberately not in $(OBJECTS), which meant editing winwrap.h or
+# so is deliberately not in $(OBJECTS), which meant editing winwrap_base.h or
 # winwrap_version.h left a stale object linked into the DLL.
 $(OBJECTS): $(HEADERS)
 $(OBJDIR)\winwrap_dll.obj: $(HEADERS)

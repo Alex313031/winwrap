@@ -20,7 +20,7 @@
 // answer is remembered.
 
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 namespace {
 

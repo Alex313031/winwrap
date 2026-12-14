@@ -18,7 +18,7 @@
 // wrap -- the same caveat every implementation of this shim has.
 
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 namespace {
 

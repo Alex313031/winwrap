@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef WINWRAP_PARKING_LOT_H_
-#define WINWRAP_PARKING_LOT_H_
+#ifndef WINWRAP_KERNEL32_THREADS_PARKING_LOT_H_
+#define WINWRAP_KERNEL32_THREADS_PARKING_LOT_H_
 
 // Internal: a place for threads to sleep, keyed by address.
 //
@@ -26,7 +26,7 @@
 // Not a general-purpose API. It exists for srwlock.cc and
 // condition_variable.cc.
 
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 namespace winwrap {
 
@@ -80,4 +80,4 @@ namespace winwrap {
 
 } // namespace winwrap
 
-#endif // WINWRAP_PARKING_LOT_H_
+#endif // WINWRAP_KERNEL32_THREADS_PARKING_LOT_H_

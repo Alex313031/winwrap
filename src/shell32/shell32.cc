@@ -12,8 +12,8 @@
 //   - Shell_NotifyIconW and Shell_NotifyIconGetRect, for tray icons.
 
 #include "dispatch.h"
-#include "public/winwrap_public.h" // GetRealNTVersion
-#include "winwrap.h"
+#include "public/winwrap.h" // GetRealNTVersion
+#include "winwrap_base.h"
 
 // ---------------------------------------------------------------------------
 // Application User Model IDs

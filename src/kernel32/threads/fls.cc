@@ -27,10 +27,8 @@
 // matches. Later Windows raised it to 4080; a program that needs more than 128
 // is not a program that was going to run on XP.
 
-#include <atomic>
-
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 namespace {
 

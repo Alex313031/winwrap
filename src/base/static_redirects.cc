@@ -59,7 +59,7 @@
 // rather than a mixture. So these redirects are linked everywhere the rest
 // are, and nothing about them is XP-only.
 
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 #if defined(_M_IX86)
  #define WINWRAP_IMP_SYMBOL(name, bytes) "__imp__" #name "@" #bytes
@@ -359,7 +359,7 @@ WINWRAP_REDIRECT(SymSetSearchPathW, 8);
 // why finding the others like it means running check_imports.py against an SP2
 // kernel32 rather than against XP's.
 //
-// 8 because both parameters are pointers. See system.cc for what the fallback
+// 8 because both parameters are pointers. See cpu.cc for what the fallback
 // can and cannot know; on x64 it never runs, the oldest x64 Windows being
 // Server 2003 SP1 underneath.
 WINWRAP_REDIRECT(GetLogicalProcessorInformation, 8);

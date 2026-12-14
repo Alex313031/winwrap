@@ -32,7 +32,7 @@
 // non-default locale still cannot start on XP without them.
 
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 namespace {
 

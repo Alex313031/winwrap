@@ -46,10 +46,8 @@
 // LOAD_LIBRARY_REQUIRE_SIGNED_TARGET is not retried. It asks for a check, and
 // loading without the check is not a lesser form of it.
 
-#include <string.h> // wcslen, wcschr
-
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 namespace {
 

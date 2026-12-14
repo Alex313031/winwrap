@@ -54,7 +54,7 @@
 // warning against using its handles across modules.
 
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 namespace {
 

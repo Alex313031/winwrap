@@ -4,8 +4,6 @@
 
 #include "lock_family.h"
 
-#include <atomic>
-
 #include "dispatch.h"
 
 namespace winwrap {

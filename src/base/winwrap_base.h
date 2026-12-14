@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef WINWRAP_WINWRAP_H_
-#define WINWRAP_WINWRAP_H_
+#ifndef WINWRAP_BASE_WINWRAP_BASE_H_
+#define WINWRAP_BASE_WINWRAP_BASE_H_
 
 // winwrap provides implementations of Win32 functions that do not exist on the
 // older Windows versions this fork targets, so a binary compiled against a
@@ -18,7 +18,7 @@
 // signature of the function it stands in for, so the redirect in
 // static_redirects.cc is a plain assignment with no casting.
 
-// Deliberately not public/winwrap_public.h. This header is the shims, and the
+// Deliberately not public/winwrap.h. This header is the shims, and the
 // three functions in that one are winwrap's own API; nothing here calls them,
 // so including it would only re-export a consumer header through a private one
 // and give two paths to the same declarations.
@@ -114,7 +114,7 @@ DWORD WINAPI ww_GetThreadId(HANDLE Thread);
 // --- Process-wide state ----------------------------------------------------
 // Both Vista+. GetErrorMode reads what the kernel already tracks;
 // SetProcessDPIAware reports success because XP has no DPI virtualisation to
-// opt out of. See process.cc.
+// opt out of. See user32/user32.cc.
 UINT WINAPI ww_GetErrorMode(void);
 BOOL WINAPI ww_SetProcessDPIAware(void);
 // FlushProcessWriteBuffers: Vista+. The interprocessor interrupt is provoked
@@ -226,7 +226,7 @@ VOID WINAPI ww_FreeLibraryWhenCallbackReturns(PTP_CALLBACK_INSTANCE pci, HMODULE
 // --- System information ----------------------------------------------------
 // GetLogicalProcessorInformation: XP SP3 and Server 2003 SP1. Its absence is
 // what stops an otherwise-fine binary loading on XP SP2, and the CRT imports
-// it whether or not anything ever calls it. See system.cc for what the fallback
+// it whether or not anything ever calls it. See cpu.cc for what the fallback
 // can and cannot know.
 BOOL WINAPI ww_GetLogicalProcessorInformation(PSYSTEM_LOGICAL_PROCESSOR_INFORMATION Buffer,
                                               PDWORD ReturnedLength);
@@ -470,7 +470,7 @@ BOOL WINAPI ww_SymSetSearchPathW(HANDLE hProcess, PCWSTR SearchPath);
 // --- Network interfaces ----------------------------------------------------
 // iphlpapi, Vista+. An index to a NET_LUID and a NET_LUID to its name, which
 // together are libuv's uv_if_indextoname(). XP has no LUIDs; one is made from
-// the interface's type and index. See net.cc.
+// the interface's type and index. See interfaces.cc.
 //
 // NET_LUID comes from ifdef.h, included at the top of this file. Naming the
 // union by its tag instead would have spared the include, and did until this
@@ -580,4 +580,4 @@ HRESULT CALLBACK DllGetVersion(DLLVERSIONINFO* pDvi);
 
 } // extern "C"
 
-#endif // WINWRAP_WINWRAP_H_
+#endif // WINWRAP_BASE_WINWRAP_BASE_H_

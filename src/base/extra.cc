@@ -4,16 +4,14 @@
 
 // Extra functions winwrap supplies for consumers to use.
 //
-// The declarations live in public/winwrap_public.h and nowhere else: these are
+// The declarations live in public/winwrap.h and nowhere else: these are
 // the only functions here that a consumer calls by name, so the header they
 // are declared in is the one shipped to the consumer, and this file includes
 // that rather than a private copy of the same signatures.
 
-#include <atomic>
-
 #include "dispatch.h"
 #include "framework.h"
-#include "public/winwrap_public.h"
+#include "public/winwrap.h"
 #include "winwrap_version.h"
 
 namespace {

@@ -9,7 +9,7 @@
 // stating plainly because the difference decides what callers have to do.
 
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 namespace {
 

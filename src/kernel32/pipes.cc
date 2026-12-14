@@ -44,7 +44,7 @@
 // reason and are not imported by anything here.
 
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 namespace {
 

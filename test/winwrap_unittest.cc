@@ -42,7 +42,7 @@
 // a function body it is ill-formed, and both gcc and clang reject it outright
 // rather than warning.
 //
-// Not in winwrap.h: that header declares the ww_* stand-ins, and this is not
+// Not in winwrap_base.h: that header declares the ww_* stand-ins, and this is not
 // one. See src/advapi32/registry.cc for why it exists as a separate entry point.
 extern "C" LSTATUS APIENTRY winwrap_RegGetValueFallbackW(HKEY hkey,
                                                          LPCWSTR lpSubKey,
@@ -64,7 +64,7 @@ extern "C" HRESULT WINAPI winwrap_TaskDialogIndirectFallback(const TASKDIALOGCON
 // than by including iphlpapi.h: that header wants Winsock 2 ahead of it, and
 // <windows.h> has already brought in Winsock 1. Declared without dllimport,
 // which is the harder of the two cases for winwrap to satisfy -- the call
-// references the function itself rather than its import slot. See net.cc.
+// references the function itself rather than its import slot. See interfaces.cc.
 extern "C" DWORD WINAPI ConvertInterfaceIndexToLuid(ULONG InterfaceIndex, NET_LUID* InterfaceLuid);
 extern "C" DWORD WINAPI ConvertInterfaceLuidToNameW(const NET_LUID* InterfaceLuid,
                                                     PWSTR InterfaceName,
@@ -2090,7 +2090,7 @@ namespace {
   // in as many words -- "The caller should always GetProcAddress(
   // \"DllGetVersion\"), not implicitly link to it." A dozen system DLLs export
   // the name, so going through a module handle is the only spelling that says
-  // whose. It is also why winwrap_public.h does not declare it.
+  // whose. It is also why winwrap.h does not declare it.
   //
   // DLLGETVERSIONPROC is the SDK's own typedef for the pointer, beside the
   // structures, so there is no hand-written signature here to drift from it.
@@ -2284,7 +2284,7 @@ namespace {
 
     // Every entry's mask must be a subset of the active processors, and the
     // union of the core entries must cover all of them. That is the part the
-    // fallback in system.cc has to get right: it is what a caller counting
+    // fallback in cpu.cc has to get right: it is what a caller counting
     // processors actually reads.
     SYSTEM_INFO info = {};
     ::GetSystemInfo(&info);
@@ -2330,7 +2330,7 @@ namespace {
 
     // Which implementation answered, and so which result was just checked.
     // Below XP SP3 it is winwrap's, which reports no caches and no SMT -- see
-    // system.cc. Saying so keeps a thin-looking result on an old machine from
+    // cpu.cc. Saying so keeps a thin-looking result on an old machine from
     // reading as a failure.
     const bool is_system_impl = SystemHas(L"kernel32.dll", "GetLogicalProcessorInformation");
     if (is_system_impl) {

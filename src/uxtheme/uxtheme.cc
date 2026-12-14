@@ -21,7 +21,7 @@
 // kernel32 and advapi32 alone.
 
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 // After the two above, whose <windows.h> it assumes. For the functions XP
 // does have, which this file builds on and takes its pointer types from.

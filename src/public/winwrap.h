@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef WINWRAP_WINWRAP_PUBLIC_H_
-#define WINWRAP_WINWRAP_PUBLIC_H_
+#ifndef WINWRAP_PUBLIC_WINWRAP_H_
+#define WINWRAP_PUBLIC_WINWRAP_H_
 
 // Public definitions for extra functions that winwrap
 // provides. This file should NOT contain any definitions
@@ -71,4 +71,4 @@ const wchar_t* GetWinWrapVersion(unsigned int* major, unsigned int* minor, unsig
 
 } // extern "C"
 
-#endif // WINWRAP_WINWRAP_PUBLIC_H_
+#endif // WINWRAP_PUBLIC_WINWRAP_H_

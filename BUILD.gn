@@ -8,15 +8,15 @@ assert(is_win || target_os == "win",
        "winwrap is only valid for Windows targets")
 
 config("winwrap_public_config") {
-  # src/public and not src, so a consumer sees winwrap_public.h and nothing
-  # else. That is the whole public surface: the ww_* shims in winwrap.h are
+  # src/public and not src, so a consumer sees winwrap.h and nothing
+  # else. That is the whole public surface: the ww_* shims in winwrap_base.h are
   # reached through the import table rather than by name -- a consumer never
   # writes ww_GetTickCount64, it writes GetTickCount64 and winwrap owns the
   # __imp_ slot behind it -- so putting that header on their include path
   # would only offer names nobody should be calling.
   #
   # Narrowing this is a breaking change for anyone who was including
-  # winwrap.h, and that is deliberate. A winwrap.h that cannot be found from
+  # winwrap_base.h, and that is deliberate. A winwrap_base.h that cannot be found from
   # outside means the boundary is working, not that the include path is
   # wrong.
   include_dirs = [ "src/public" ]

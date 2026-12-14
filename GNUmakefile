@@ -159,14 +159,15 @@ SOURCES := \
 	comctl32/task_dialog \
 	dbghelp/dbghelp \
 	dwmapi/dwm \
-	iphlpapi/net \
+	iphlpapi/interfaces \
 	kernel32/cancel_io \
+	kernel32/cpu \
 	kernel32/directories \
 	kernel32/files \
 	kernel32/io_completion \
 	kernel32/loader \
 	kernel32/locale \
-	kernel32/misc \
+	kernel32/app_restart \
 	kernel32/pipes \
 	kernel32/process \
 	kernel32/srwlock \
@@ -183,8 +184,8 @@ SOURCES := \
 	kernel32/tick_count \
 	kernel32/timezone \
 	msvcrt/crt_secure \
-	ntdll/system \
 	shell32/shell32 \
+	user32/user32 \
 	uxtheme/uxtheme
 
 # The objects land flat in $(OBJDIR), named after the file alone, so no two
@@ -197,8 +198,8 @@ HEADERS := \
 	src/base/framework.h \
 	src/kernel32/threads/lock_family.h \
 	src/kernel32/threads/parking_lot.h \
-	src/public/winwrap_public.h \
-	src/base/winwrap.h \
+	src/public/winwrap.h \
+	src/base/winwrap_base.h \
 	src/base/winwrap_version.h
 
 STATICLIB := $(OUTDIR)/libwinwrap.a

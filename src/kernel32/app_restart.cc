@@ -2,10 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// Functions with no better home. Process-wide state lives in process.cc.
+// Application restart registration: RegisterApplicationRestart,
+// UnregisterApplicationRestart and GetApplicationRestartSettings. kernel32,
+// Vista.
 
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 extern "C" {
 

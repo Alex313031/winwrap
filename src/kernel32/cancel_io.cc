@@ -39,7 +39,7 @@
 // thread blocked in a synchronous ReadFile is not in an alertable wait.
 
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 extern "C" {
 

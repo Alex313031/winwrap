@@ -32,10 +32,8 @@
 // than being looked up again, so the XP path costs one compare per call and
 // never re-enters the loader.
 
-#ifndef WINWRAP_DISPATCH_H_
-#define WINWRAP_DISPATCH_H_
-
-#include <atomic>
+#ifndef WINWRAP_BASE_DISPATCH_H_
+#define WINWRAP_BASE_DISPATCH_H_
 
 #include "framework.h"
 
@@ -80,7 +78,7 @@ namespace winwrap {
   void* ResolveSlot(std::atomic<void*>& slot, Module module, const char* name);
 
   // The exception to "never loads anything", for the shims whose DLL their
-  // consumers delay-import: all of shell32.cc and net.cc. A redirect means no delay
+  // consumers delay-import: all of shell32.cc and interfaces.cc. A redirect means no delay
   // thunk is generated for the function, so nothing else will load the DLL on
   // the caller's behalf, and a GetModuleHandleW probe made before it arrived
   // would answer "absent" for the life of the process. Calling one of those
@@ -137,4 +135,4 @@ namespace winwrap {
 // corrupt stack at runtime.
 #define WW_TRYFUNC(module, name) WW_TRYFUNC_AS(decltype(&ww_##name), module, #name)
 
-#endif // WINWRAP_DISPATCH_H_
+#endif // WINWRAP_BASE_DISPATCH_H_

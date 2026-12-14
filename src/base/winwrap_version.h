@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef WINWRAP_WINWRAP_VERSION_H_
-#define WINWRAP_WINWRAP_VERSION_H_
+#ifndef WINWRAP_BASE_WINWRAP_VERSION_H_
+#define WINWRAP_BASE_WINWRAP_VERSION_H_
 
 #ifndef UNICODE
  #define UNICODE
@@ -62,4 +62,4 @@
 #define TRADEMARKS      L"BSD-3"                                         // License
 #define LEGAL_COPYRIGHT L"(c) 2026 Alex313031" // ASCII on purpose: see winwrap.rc
 
-#endif // WINWRAP_WINWRAP_VERSION_H_
+#endif // WINWRAP_BASE_WINWRAP_VERSION_H_

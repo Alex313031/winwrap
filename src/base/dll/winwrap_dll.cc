@@ -4,7 +4,8 @@
 
 // winwrap.dll functions
 
-#include "../winwrap.h"
+#include "../winwrap_base.h"
+#include "../winwrap_version.h"
 
 #ifdef WINWRAP_STATIC
  #error This file should only be built in shared dll winwrap builds

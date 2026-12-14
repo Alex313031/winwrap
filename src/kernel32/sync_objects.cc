@@ -29,7 +29,7 @@
 // tries the flag and falls back to Sleep when the handle comes back null.
 
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 namespace {
 

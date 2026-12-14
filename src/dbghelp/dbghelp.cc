@@ -40,7 +40,7 @@
 // this same copy.
 
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 namespace {
 

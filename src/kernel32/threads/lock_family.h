@@ -31,11 +31,11 @@
 // one, which is the correct trade: a slower lock is a cost, a mixed lock is a
 // crash.
 
-#ifndef WINWRAP_LOCK_FAMILY_H_
-#define WINWRAP_LOCK_FAMILY_H_
+#ifndef WINWRAP_KERNEL32_THREADS_LOCK_FAMILY_H_
+#define WINWRAP_KERNEL32_THREADS_LOCK_FAMILY_H_
 
 #include "framework.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 namespace winwrap {
 
@@ -68,4 +68,4 @@ namespace winwrap {
 
 } // namespace winwrap
 
-#endif // WINWRAP_LOCK_FAMILY_H_
+#endif // WINWRAP_KERNEL32_THREADS_LOCK_FAMILY_H_

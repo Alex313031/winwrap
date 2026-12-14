@@ -1,5 +1,5 @@
-#ifndef WINWRAP_FRAMEWORK_H_
-#define WINWRAP_FRAMEWORK_H_
+#ifndef WINWRAP_BASE_FRAMEWORK_H_
+#define WINWRAP_BASE_FRAMEWORK_H_
 
 #ifndef __cplusplus
  #error This project requires a C++ compiler
@@ -60,7 +60,9 @@
 
 #include <stddef.h> // offsetof, size_t
 #include <stdlib.h> // wcstoul
+#include <string.h> // memcpy, memcmp
 
+#include <atomic>  // std::atomic, for the resolved-pointer slots
 #include <cstdint> // uint32_t, uint64_t
 #include <cwchar>  // wcslen, wcsncmp
 // NOT <string>. It was here and unused -- nothing in winwrap names
@@ -69,7 +71,7 @@
 // GetLocaleInfoEx. Those are Vista+, so an unused include was adding
 // load-time requirements to every consumer on the oldest target this library
 // exists to support. winwrap shims all three now, but it should not be
-// creating the need for its own shims.
+// creating the need for its own shims. Use string.h above.
 
 // STATUS_NO_MEMORY as RaiseException wants it.
 //
@@ -89,4 +91,4 @@
 // that ntstatus.h's definitions are the ones in force.
 constexpr DWORD kStatusNoMemory = static_cast<DWORD>(STATUS_NO_MEMORY);
 
-#endif // WINWRAP_FRAMEWORK_H_
+#endif // WINWRAP_BASE_FRAMEWORK_H_

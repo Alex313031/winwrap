@@ -22,7 +22,7 @@
 // version XP exports does not do what a caller asking for that flag needs.
 
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 #if !defined(FIBER_FLAG_FLOAT_SWITCH)
  #define FIBER_FLAG_FLOAT_SWITCH 0x1

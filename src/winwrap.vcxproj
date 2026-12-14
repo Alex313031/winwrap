@@ -112,14 +112,15 @@
     <ClCompile Include="comctl32\task_dialog.cc" />
     <ClCompile Include="dbghelp\dbghelp.cc" />
     <ClCompile Include="dwmapi\dwm.cc" />
-    <ClCompile Include="iphlpapi\net.cc" />
+    <ClCompile Include="iphlpapi\interfaces.cc" />
     <ClCompile Include="kernel32\cancel_io.cc" />
+    <ClCompile Include="kernel32\cpu.cc" />
     <ClCompile Include="kernel32\directories.cc" />
     <ClCompile Include="kernel32\files.cc" />
     <ClCompile Include="kernel32\io_completion.cc" />
     <ClCompile Include="kernel32\loader.cc" />
     <ClCompile Include="kernel32\locale.cc" />
-    <ClCompile Include="kernel32\misc.cc" />
+    <ClCompile Include="kernel32\app_restart.cc" />
     <ClCompile Include="kernel32\pipes.cc" />
     <ClCompile Include="kernel32\process.cc" />
     <ClCompile Include="kernel32\srwlock.cc" />
@@ -135,8 +136,8 @@
     <ClCompile Include="kernel32\threads\threads.cc" />
     <ClCompile Include="kernel32\tick_count.cc" />
     <ClCompile Include="kernel32\timezone.cc" />
-    <ClCompile Include="ntdll\system.cc" />
     <ClCompile Include="shell32\shell32.cc" />
+    <ClCompile Include="user32\user32.cc" />
     <ClCompile Include="uxtheme\uxtheme.cc" />
   </ItemGroup>
   <!-- What only the DLL wants, and would be dead weight in the static
@@ -156,9 +157,9 @@
     <ClInclude Include="base\framework.h" />
     <ClInclude Include="kernel32\threads\lock_family.h" />
     <ClInclude Include="kernel32\threads\parking_lot.h" />
-    <ClInclude Include="base\winwrap.h" />
+    <ClInclude Include="base\winwrap_base.h" />
     <ClInclude Include="base\winwrap_version.h" />
-    <ClInclude Include="public\winwrap_public.h" />
+    <ClInclude Include="public\winwrap.h" />
   </ItemGroup>
   <!-- Each platform assembles its own pair and skips the other. -->
   <ItemGroup>

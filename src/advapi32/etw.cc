@@ -54,7 +54,7 @@
 // EventWrite is still not here. Nothing has turned up that imports it.
 
 #include "dispatch.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 extern "C" {
 

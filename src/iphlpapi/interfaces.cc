@@ -29,7 +29,11 @@
 // than probing for it: consumers delay-import iphlpapi. See dispatch.h.
 
 #include "dispatch.h"
-#include "winwrap.h" // And through it <ifdef.h>, for NET_LUID.
+#include "winwrap_base.h"
+
+// After the above, which bring in <windows.h>: this header does not stand
+// alone.
+#include <ifdef.h> // NET_LUID
 
 namespace {
 

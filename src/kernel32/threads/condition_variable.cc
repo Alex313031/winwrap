@@ -31,7 +31,7 @@
 
 #include "lock_family.h"
 #include "parking_lot.h"
-#include "winwrap.h"
+#include "winwrap_base.h"
 
 namespace {
 
