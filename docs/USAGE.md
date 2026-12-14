@@ -206,6 +206,11 @@ caller already handles. A new one needs:
 7. a row in `FUNCTION_LIST.md`, and an entry in `INCOMPLETE_FUNCS.md` if it
    does less than the real function.
 
+A function of `msvcrt.dll` rather than of Win32 goes in `src/crt` and takes
+a `WINWRAP_REDIRECT_CRT(<name>)` line, with no byte count because it is
+`__cdecl`. Steps 4 and 5 do not apply to it, and the header of
+`src/crt/crt_secure.h` says which builds compile it.
+
 Pull requests for new functions are welcome. Say which program needed it and
 which Windows you ran the unit tests on; a shim that has only been compiled is
 worth much less than one that has been run on the system it is for.

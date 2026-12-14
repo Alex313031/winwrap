@@ -153,6 +153,7 @@ SOURCES := \
 	cancel_io \
 	condition_variable \
 	critical_section \
+	crt_secure \
 	dbghelp \
 	directories \
 	dispatch \
@@ -186,6 +187,7 @@ SOURCES := \
 OBJECTS := $(SOURCES:%=$(OBJDIR)/%.o)
 
 HEADERS := \
+	src/crt/crt_secure.h \
 	src/dispatch.h \
 	src/framework.h \
 	src/lock_family.h \
@@ -338,8 +340,13 @@ $(OBJDIR)/%.o: src/%.cc $(HEADERS)
 	@$(call MKDIR,$(OBJDIR))
 	$(CXX) -c $(CXXFLAGS) -o $@ $<
 
-# The same rule for the two subdirectories: src/asm for plain_names.cc and
-# src/dll for winwrap_dll.cc. The objects still land flat in $(OBJDIR).
+# The same rule for the three subdirectories: src/asm for plain_names.cc,
+# src/crt for the msvcrt.dll functions and src/dll for winwrap_dll.cc. The
+# objects still land flat in $(OBJDIR).
+$(OBJDIR)/%.o: src/crt/%.cc $(HEADERS)
+	@$(call MKDIR,$(OBJDIR))
+	$(CXX) -c $(CXXFLAGS) -o $@ $<
+
 $(OBJDIR)/%.o: src/asm/%.cc $(HEADERS)
 	@$(call MKDIR,$(OBJDIR))
 	$(CXX) -c $(CXXFLAGS) -o $@ $<

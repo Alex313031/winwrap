@@ -358,3 +358,69 @@ WINWRAP_REDIRECT(GetSystemTimePreciseAsFileTime, 4);
 // and no delay thunk is generated. See shell32.cc.
 WINWRAP_REDIRECT(SetCurrentProcessExplicitAppUserModelID, 4);
 WINWRAP_REDIRECT(GetCurrentProcessExplicitAppUserModelID, 4);
+
+// --- msvcrt.dll: the secure string functions, missing on XP ----------------
+//
+// A different DLL and a different calling convention from everything above,
+// and compiled only where crt/crt_secure.h says they are wanted: a MinGW
+// build whose C runtime is msvcrt.dll. See that header for why no other build
+// imports these.
+//
+// The functions are __cdecl, so the caller removes the arguments and the x86
+// name carries no byte count: the slot is __imp__wcscpy_s and the function
+// _wcscpy_s. That is why these have a macro of their own and no number. It
+// also keeps them out of everything tools/gen_forwarders.py generates from
+// the WINWRAP_REDIRECT lines -- the MASM tables, which no MinGW build
+// assembles, and the export lists. So these are redirected in a program that
+// links libwinwrap.a, and inside winwrap.dll itself, but winwrap.dll does not
+// export them: a program using the shared form still takes them from
+// msvcrt.dll.
+//
+// Slots in this object and names in the other, as above and for the same
+// reasons. A program that brings its own wcscpy_s for old Windows is exactly
+// the consumer that note has in mind.
+#if defined(WINWRAP_CRT_THUNKS)
+
+ #if defined(_M_IX86) || defined(__i386__)
+  #define WINWRAP_CRT_IMP_SYMBOL(name)   "__imp__" #name
+  #define WINWRAP_CRT_PLAIN_SYMBOL(name) "_" #name
+  #define WINWRAP_CRT_SHIM_SYMBOL(name)  "_ww_" #name
+ #else
+  #define WINWRAP_CRT_IMP_SYMBOL(name)   "__imp_" #name
+  #define WINWRAP_CRT_PLAIN_SYMBOL(name) #name
+  #define WINWRAP_CRT_SHIM_SYMBOL(name)  "ww_" #name
+ #endif
+
+ #if defined(WINWRAP_PLAIN_NAMES_ONLY)
+
+  #define WINWRAP_REDIRECT_CRT(name) \
+    __asm__(".text\n"                                       \
+           ".globl " WINWRAP_CRT_PLAIN_SYMBOL(name) "\n"    \
+           ".def " WINWRAP_CRT_PLAIN_SYMBOL(name)           \
+           "; .scl 2; .type 32; .endef\n"                   \
+           WINWRAP_CRT_PLAIN_SYMBOL(name) ":\n"             \
+           "\tjmp " WINWRAP_CRT_SHIM_SYMBOL(name) "\n")
+
+ #else // !defined(WINWRAP_PLAIN_NAMES_ONLY)
+
+  #define WINWRAP_REDIRECT_CRT(name)                                                            \
+    extern "C" {                                                                                \
+    decltype(&ww_##name) winwrap_imp_##name __asm__(WINWRAP_CRT_IMP_SYMBOL(name)) = &ww_##name; \
+    }                                                                                           \
+    static_assert(true, "")
+
+ #endif // defined(WINWRAP_PLAIN_NAMES_ONLY)
+
+WINWRAP_REDIRECT_CRT(strcpy_s);
+WINWRAP_REDIRECT_CRT(wcscpy_s);
+WINWRAP_REDIRECT_CRT(strncpy_s);
+WINWRAP_REDIRECT_CRT(wcsncpy_s);
+WINWRAP_REDIRECT_CRT(strcat_s);
+WINWRAP_REDIRECT_CRT(wcscat_s);
+WINWRAP_REDIRECT_CRT(strncat_s);
+WINWRAP_REDIRECT_CRT(wcsncat_s);
+WINWRAP_REDIRECT_CRT(swprintf_s);
+WINWRAP_REDIRECT_CRT(vswprintf_s);
+WINWRAP_REDIRECT_CRT(_wsplitpath_s);
+
+#endif // defined(WINWRAP_CRT_THUNKS)

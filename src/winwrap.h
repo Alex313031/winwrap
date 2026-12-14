@@ -29,6 +29,10 @@
 // it assumes; small, not version-gated, and present in MinGW's headers too.
 #include <ifdef.h>
 
+// The msvcrt.dll functions, which are not Win32 and have a header of their
+// own. It declares nothing unless this is a MinGW build against msvcrt.dll.
+#include "crt/crt_secure.h"
+
 extern "C" {
 
 // --- Tick count ------------------------------------------------------------

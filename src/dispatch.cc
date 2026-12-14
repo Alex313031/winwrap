@@ -34,6 +34,8 @@ namespace winwrap {
           return kAdvapi32;
         case Module::hNtDll:
           return kNtDll;
+        case Module::hMsvcrt:
+          return kMsvcrt;
         case Module::kCount:
           break;
       }

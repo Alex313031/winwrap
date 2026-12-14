@@ -116,6 +116,36 @@ each one does instead and what it costs, in
 `CancelIoEx`, `CancelSynchronousIo`, the `Fls*` family's scope, or
 `GetQueuedCompletionStatusEx` with `fAlertable`.
 
+## `msvcrt.dll`: MinGW builds only
+
+These are not Win32 functions. They are the "secure" string functions of
+`msvcrt.dll`, the C runtime that is part of Windows, which gained them in
+Vista. Only a program built with MinGW-w64 against `msvcrt.dll` imports them:
+MSVC's runtime is its own, and MinGW's UCRT flavour uses `ucrtbase.dll`. So
+they are compiled only in that build, by `GNUmakefile`, and the MSVC and GN
+builds leave `src/crt/crt_secure.cc` out.
+
+They are redirected in the static form, and inside `winwrap.dll` for its own
+use. `winwrap.dll` does not export them, so a program using the shared form
+still takes them from `msvcrt.dll`.
+
+| Function | Native since | Notes |
+|---|---|---|
+| `strcpy_s`, `wcscpy_s` | Vista | The runtime's own algorithm |
+| `strncpy_s`, `wcsncpy_s` | Vista | Likewise, `_TRUNCATE` and `STRUNCATE` included |
+| `strcat_s`, `wcscat_s` | Vista | Likewise |
+| `strncat_s`, `wcsncat_s` | Vista | Likewise |
+| `swprintf_s`, `vswprintf_s` | Vista | `_vsnwprintf`, with the terminator and the error for a full buffer settled afterwards. `%n` is not refused |
+| `_wsplitpath_s` | Vista | The runtime's own algorithm |
+
+None of them calls an invalid parameter handler, because XP's `msvcrt.dll`
+has none. See [INCOMPLETE_FUNCS.md](INCOMPLETE_FUNCS.md).
+
+The fallbacks can be reached by themselves, as `winwrap::crt_fallback::<name>`
+in `src/crt/crt_secure.h`. That is for the unit test, which runs them beside
+the real functions on a Windows that has both and reports every case where
+the two disagree.
+
 ## Not yet implemented
 
 Nothing, for Windows XP. The 29 functions a Chromium-based binary statically

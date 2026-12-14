@@ -326,6 +326,31 @@ give more digits from a second clock that runs at a slightly different rate,
 and the result would drift against file times and against
 `GetSystemTimeAsFileTime`, both of which callers compare it with.
 
+### The `msvcrt.dll` `_s` functions: an error is returned, not fatal
+
+`strcpy_s`, `wcsncpy_s`, `swprintf_s`, `_wsplitpath_s` and the rest of
+[that table](FUNCTION_LIST.md#msvcrtdll-mingw-builds-only). MinGW builds
+against `msvcrt.dll` only.
+
+The real functions report a null pointer, or a destination that is too small,
+to the invalid parameter handler before they return. A program that has not
+installed a handler is ended there, deliberately. XP's `msvcrt.dll` has no
+such handler; `_set_invalid_parameter_handler` arrived in Vista together with
+these functions.
+
+So on XP the fallbacks behave as the real functions do when a handler is
+installed and returns: the destination is emptied, `errno` is set, and
+`EINVAL` or `ERANGE` comes back. Nothing is written past the destination
+either way. The difference is that a program with such a bug stops on Vista
+and later, and carries on with an empty string on XP. A program that checks
+the return value sees no difference.
+
+`swprintf_s` and `vswprintf_s` have one more. The real ones refuse `%n` in
+the format, which writes through a pointer taken from the arguments. The
+fallback formats with `_vsnwprintf`, which honours it. A failure of
+`_vsnwprintf` for any other reason than size is also reported as `ERANGE`,
+since it does not say which it was.
+
 ### `QueryFullProcessImageNameW`: needs more access, and a drive letter
 
 The name comes from the kernel, through psapi's `GetProcessImageFileNameW`,

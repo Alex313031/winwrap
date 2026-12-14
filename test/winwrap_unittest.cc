@@ -4167,6 +4167,516 @@ namespace {
     return process_list(pids, ARRAYSIZE(pids)) == 1;
   }
 
+#if defined(WINWRAP_CRT_THUNKS)
+
+  void TestCrtSecure() {
+    std::wcout << L"  msvcrt.dll secure string functions" << std::endl;
+    // --- The names a program writes, on arguments that are in order --------
+    //
+    // These go through the import slots, so to msvcrt.dll's own functions
+    // where it has them. Nothing here is an error case: the real functions
+    // end the program over one.
+    {
+      wchar_t wide[8] = L"#######";
+      CHECK(::wcscpy_s(wide, 8, L"abc") == 0 && wcscmp(wide, L"abc") == 0,
+            L"wcscpy_s gave \"" << Printable(wide) << L"\"");
+      CHECK(::wcscat_s(wide, 8, L"def") == 0 && wcscmp(wide, L"abcdef") == 0,
+            L"wcscat_s gave \"" << Printable(wide) << L"\"");
+      CHECK(::wcsncpy_s(wide, 8, L"0123456789", _TRUNCATE) == STRUNCATE &&
+                wcscmp(wide, L"0123456") == 0,
+            L"wcsncpy_s with _TRUNCATE gave \"" << Printable(wide) << L"\"");
+      CHECK(::wcsncpy_s(wide, 8, L"0123456789", 3) == 0 && wcscmp(wide, L"012") == 0,
+            L"wcsncpy_s of 3 gave \"" << Printable(wide) << L"\"");
+      CHECK(::wcsncat_s(wide, 8, L"xyz", 2) == 0 && wcscmp(wide, L"012xy") == 0,
+            L"wcsncat_s of 2 gave \"" << Printable(wide) << L"\"");
+
+      char narrow[8] = "#######";
+      CHECK(::strcpy_s(narrow, 8, "abc") == 0 && strcmp(narrow, "abc") == 0, L"strcpy_s");
+      CHECK(::strcat_s(narrow, 8, "def") == 0 && strcmp(narrow, "abcdef") == 0, L"strcat_s");
+      CHECK(::strncpy_s(narrow, 8, "0123456789", _TRUNCATE) == STRUNCATE &&
+                strcmp(narrow, "0123456") == 0,
+            L"strncpy_s with _TRUNCATE");
+      CHECK(::strncpy_s(narrow, 8, "0123456789", 3) == 0 && strcmp(narrow, "012") == 0,
+            L"strncpy_s of 3");
+      CHECK(::strncat_s(narrow, 8, "xyz", _TRUNCATE) == 0 && strcmp(narrow, "012xyz") == 0,
+            L"strncat_s with _TRUNCATE");
+
+      wchar_t text[16]  = {};
+      const int written = ::swprintf_s(text, 16, L"%d-%s", 42, L"ok");
+      CHECK(written == 5 && wcscmp(text, L"42-ok") == 0,
+            L"swprintf_s returned " << written << L" and gave \"" << Printable(text) << L"\"");
+      // Exactly full: seven characters and the terminator.
+      const int full = ::swprintf_s(text, 8, L"%s", L"1234567");
+      CHECK(full == 7 && wcscmp(text, L"1234567") == 0,
+            L"swprintf_s into an exactly large enough buffer returned " << full);
+
+      wchar_t drive[_MAX_DRIVE], dir[_MAX_DIR], fname[_MAX_FNAME], ext[_MAX_EXT];
+      const errno_t split = ::_wsplitpath_s(L"C:\\dir\\sub/file.tar.gz", drive, _MAX_DRIVE, dir,
+                                            _MAX_DIR, fname, _MAX_FNAME, ext, _MAX_EXT);
+      CHECK(split == 0 && wcscmp(drive, L"C:") == 0 && wcscmp(dir, L"\\dir\\sub/") == 0 &&
+                wcscmp(fname, L"file.tar") == 0 && wcscmp(ext, L".gz") == 0,
+            L"_wsplitpath_s returned " << split << L": \"" << drive << L"\" \"" << dir << L"\" \""
+                                       << fname << L"\" \"" << ext << L"\"");
+      // Only the pieces asked for.
+      const errno_t only_ext =
+          ::_wsplitpath_s(L"name.txt", nullptr, 0, nullptr, 0, nullptr, 0, ext, _MAX_EXT);
+      CHECK(only_ext == 0 && wcscmp(ext, L".txt") == 0,
+            L"_wsplitpath_s for the extension alone returned " << only_ext);
+    }
+  }
+
+ #if defined(WINWRAP_STATIC)
+
+  // An export of msvcrt.dll, or nullptr. For the functions the real runtime
+  // has under the same names as the ones being tested, which no declaration
+  // here could tell apart from winwrap's.
+  template <typename Fn>
+  Fn MsvcrtExport(const char* name) {
+    const HMODULE msvcrt = ::GetModuleHandleW(L"msvcrt.dll");
+    return msvcrt ? reinterpret_cast<Fn>(reinterpret_cast<void*>(::GetProcAddress(msvcrt, name)))
+                  : nullptr;
+  }
+
+  // The real functions end the program over a bad argument unless a handler
+  // is installed, and this one returns, which makes them return their error.
+  void __cdecl IgnoreInvalidParameter(const wchar_t*,
+                                      const wchar_t*,
+                                      const wchar_t*,
+                                      unsigned int,
+                                      uintptr_t) {
+  }
+
+  // Whether two buffers hold the same string. Not memcmp: what lies after the
+  // terminator is not specified.
+  template <typename Char>
+  bool SameString(const Char* a, const Char* b, size_t size) {
+    for (size_t i = 0; i < size; ++i) {
+      if (a[i] != b[i]) {
+        return false;
+      }
+      if (a[i] == 0) {
+        return true;
+      }
+    }
+    return true;
+  }
+
+  // Runs one string function's fallback and the real one over every
+  // combination below, and counts where they differ.
+  //
+  // `dest_length` is the string already in the destination, which only the
+  // two that append read; 99 is a destination with no terminator in it. The
+  // cases the fallback says are errors are only given to the real function
+  // if `errors_are_safe`, since without a handler it would end the test.
+  template <typename Char, typename Fallback, typename Real>
+  void CompareStringFunction(const wchar_t* name,
+                             Fallback fallback,
+                             Real real,
+                             bool takes_count,
+                             bool errors_are_safe) {
+    if (real == nullptr) {
+      std::wcout << L"    " << name << L": not in this msvcrt.dll, nothing to compare with"
+                 << std::endl;
+      return;
+    }
+    constexpr size_t kBuffer      = 16;
+    const size_t kSourceLengths[] = {0, 1, 2, 3, 4, 5, 7, 8, 9};
+    const size_t kSizes[]         = {0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 12};
+    const size_t kDestLengths[]   = {0, 1, 3, 5, 99};
+    // One pass with a count nothing reads, for the functions that take none.
+    const std::vector<size_t> counts =
+        takes_count ? std::vector<size_t>{0, 1, 2, 3, 4, 5, 7, 8, 9, 20, _TRUNCATE}
+                    : std::vector<size_t>{0};
+    int compared = 0, skipped = 0, different = 0;
+
+    for (int null_source = 0; null_source < 2; ++null_source) {
+      for (size_t source_length : kSourceLengths) {
+        for (size_t size : kSizes) {
+          for (int null_dest = 0; null_dest < 2; ++null_dest) {
+            for (size_t dest_length : kDestLengths) {
+              for (size_t count : counts) {
+                Char source[kBuffer] = {};
+                for (size_t i = 0; i < source_length; ++i) {
+                  source[i] = static_cast<Char>('a' + i);
+                }
+                Char ours[kBuffer], theirs[kBuffer];
+                for (size_t i = 0; i < kBuffer; ++i) {
+                  const bool filler = dest_length == 99 || i > dest_length;
+                  ours[i] = theirs[i] = filler             ? static_cast<Char>('#')
+                                        : i == dest_length ? 0
+                                                           : static_cast<Char>('A' + i);
+                }
+                const Char* src = null_source ? nullptr : source;
+
+                errno                  = 0;
+                const errno_t our_code = fallback(null_dest ? nullptr : ours, size, src, count);
+                const int our_errno    = errno;
+                if (our_code != 0 && our_code != STRUNCATE && !errors_are_safe) {
+                  ++skipped;
+                  continue;
+                }
+                errno                    = 0;
+                const errno_t their_code = real(null_dest ? nullptr : theirs, size, src, count);
+                const int their_errno    = errno;
+                ++compared;
+
+                if (our_code != their_code || our_errno != their_errno ||
+                    !SameString(ours, theirs, kBuffer)) {
+                  if (++different <= 5) {
+                    CHECK(false, name << L": source " << (null_source ? L"null" : L"of ")
+                                      << source_length << L", size " << size
+                                      << (null_dest ? L" (null)" : L"") << L", destination holding "
+                                      << dest_length << L", count " << static_cast<long long>(count)
+                                      << L": msvcrt.dll gave " << their_code << L" (errno "
+                                      << their_errno << L"), the fallback " << our_code
+                                      << L" (errno " << our_errno << L")");
+                  } else {
+                    ++g_failures;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    std::wcout << L"    " << name << L": " << compared << L" cases compared with msvcrt.dll, "
+               << different << L" different";
+    if (skipped != 0) {
+      std::wcout << L" (" << skipped << L" error cases not tried: no handler to install)";
+    }
+    std::wcout << std::endl;
+  }
+
+  // The three- and four-argument functions through one signature, so that
+  // CompareStringFunction is written once.
+  template <typename Char>
+  using Counted = errno_t(__cdecl*)(Char*, size_t, const Char*, size_t);
+  template <typename Char>
+  using Uncounted = errno_t(__cdecl*)(Char*, size_t, const Char*);
+
+  template <typename Char>
+  struct DropCount {
+    Uncounted<Char> function;
+    explicit operator bool() const { return function != nullptr; }
+    bool operator==(std::nullptr_t) const { return function == nullptr; }
+    errno_t operator()(Char* dest, size_t size, const Char* src, size_t) const {
+      return function(dest, size, src);
+    }
+  };
+
+  struct SplitResult {
+    errno_t code;
+    wchar_t drive[40], dir[40], fname[40], ext[40];
+  };
+
+  template <typename Fn>
+  SplitResult Split(Fn function,
+                    const wchar_t* path,
+                    size_t drive,
+                    size_t dir,
+                    size_t fname,
+                    size_t ext) {
+    SplitResult result;
+    for (wchar_t* buffer : {result.drive, result.dir, result.fname, result.ext}) {
+      for (int i = 0; i < 40; ++i) {
+        buffer[i] = L'#';
+      }
+    }
+    result.code =
+        function(path, drive ? result.drive : nullptr, drive, dir ? result.dir : nullptr, dir,
+                 fname ? result.fname : nullptr, fname, ext ? result.ext : nullptr, ext);
+    return result;
+  }
+
+  int CallVswprintf(int(__cdecl* function)(wchar_t*, size_t, const wchar_t*, va_list),
+                    wchar_t* dest,
+                    size_t size,
+                    const wchar_t* format,
+                    ...) {
+    va_list arguments;
+    va_start(arguments, format);
+    const int written = function(dest, size, format, arguments);
+    va_end(arguments);
+    return written;
+  }
+
+  // The fallbacks by themselves. Static form only: winwrap.dll does not
+  // export them, having no caller for them but this.
+  void TestCrtSecureFallbacks() {
+    std::wcout << L"  msvcrt.dll secure string functions, the fallbacks" << std::endl;
+    namespace fallback = ::winwrap::crt_fallback;
+
+    // --- The fallbacks, on the cases the real functions are documented by --
+    //
+    // On every Windows, the ones that have the real functions included,
+    // since the fallbacks are reached directly. Errors too: a fallback
+    // returns where the real function would call the handler.
+    {
+      wchar_t buffer[4] = L"###";
+      errno             = 0;
+      CHECK(fallback::wcscpy_s(buffer, 4, L"abcd") == ERANGE && buffer[0] == 0 && errno == ERANGE,
+            L"wcscpy_s fallback: a source that does not fit should be ERANGE and empty the "
+            L"destination");
+      CHECK(fallback::wcscpy_s(buffer, 4, L"abc") == 0 && wcscmp(buffer, L"abc") == 0,
+            L"wcscpy_s fallback: a source that exactly fits");
+      CHECK(fallback::wcscpy_s(nullptr, 4, L"a") == EINVAL, L"wcscpy_s fallback: null destination");
+      CHECK(fallback::wcscpy_s(buffer, 0, L"a") == EINVAL, L"wcscpy_s fallback: size of zero");
+      wcscpy(buffer, L"abc");
+      CHECK(fallback::wcscpy_s(buffer, 4, nullptr) == EINVAL && buffer[0] == 0,
+            L"wcscpy_s fallback: null source should be EINVAL and empty the destination");
+
+      // Three characters and no room for the terminator: an error unless
+      // truncation was asked for.
+      CHECK(fallback::wcsncpy_s(buffer, 3, L"abcdef", 3) == ERANGE && buffer[0] == 0,
+            L"wcsncpy_s fallback: count that leaves no room for the terminator");
+      CHECK(fallback::wcsncpy_s(buffer, 4, L"abcdef", 3) == 0 && wcscmp(buffer, L"abc") == 0,
+            L"wcsncpy_s fallback: count that exactly fits");
+      CHECK(fallback::wcsncpy_s(buffer, 4, L"abcdef", _TRUNCATE) == STRUNCATE &&
+                wcscmp(buffer, L"abc") == 0,
+            L"wcsncpy_s fallback: _TRUNCATE");
+      CHECK(fallback::wcsncpy_s(buffer, 4, nullptr, 0) == 0 && buffer[0] == 0,
+            L"wcsncpy_s fallback: a count of zero empties the destination and ignores the source");
+      CHECK(fallback::wcsncpy_s(nullptr, 0, nullptr, 0) == 0,
+            L"wcsncpy_s fallback: nothing to nowhere is allowed");
+
+      wchar_t unterminated[4] = {L'a', L'b', L'c', L'd'};
+      CHECK(fallback::wcscat_s(unterminated, 4, L"x") == EINVAL && unterminated[0] == 0,
+            L"wcscat_s fallback: an unterminated destination should be EINVAL, not ERANGE");
+      wcscpy(buffer, L"ab");
+      CHECK(fallback::wcscat_s(buffer, 4, L"cd") == ERANGE && buffer[0] == 0,
+            L"wcscat_s fallback: an append that does not fit");
+      wcscpy(buffer, L"ab");
+      CHECK(fallback::wcsncat_s(buffer, 4, L"cdef", _TRUNCATE) == STRUNCATE &&
+                wcscmp(buffer, L"abc") == 0,
+            L"wcsncat_s fallback: _TRUNCATE");
+      wcscpy(buffer, L"ab");
+      CHECK(fallback::wcsncat_s(buffer, 4, nullptr, 0) == 0 && wcscmp(buffer, L"ab") == 0,
+            L"wcsncat_s fallback: a count of zero leaves the destination and ignores the source");
+
+      char narrow[4] = "###";
+      CHECK(fallback::strcpy_s(narrow, 4, "abcd") == ERANGE && narrow[0] == 0,
+            L"strcpy_s fallback");
+      CHECK(fallback::strncpy_s(narrow, 4, "abcdef", _TRUNCATE) == STRUNCATE &&
+                strcmp(narrow, "abc") == 0,
+            L"strncpy_s fallback");
+      strcpy(narrow, "ab");
+      CHECK(fallback::strcat_s(narrow, 4, "c") == 0 && strcmp(narrow, "abc") == 0,
+            L"strcat_s fallback");
+      strcpy(narrow, "ab");
+      CHECK(fallback::strncat_s(narrow, 4, "cdef", 1) == 0 && strcmp(narrow, "abc") == 0,
+            L"strncat_s fallback");
+
+      wchar_t text[8] = L"#######";
+      errno           = 0;
+      CHECK(CallVswprintf(fallback::vswprintf_s, text, 8, L"%s", L"12345678") == -1 &&
+                text[0] == 0 && errno == ERANGE,
+            L"vswprintf_s fallback: output that does not fit should be -1, ERANGE and an empty "
+            L"buffer");
+      // Seven characters fill the buffer with no room for a terminator,
+      // which the function underneath reports as success.
+      CHECK(CallVswprintf(fallback::vswprintf_s, text, 7, L"%s", L"1234567") == -1 && text[0] == 0,
+            L"vswprintf_s fallback: output that leaves no room for the terminator");
+      CHECK(CallVswprintf(fallback::vswprintf_s, text, 8, L"%s", L"1234567") == 7 &&
+                wcscmp(text, L"1234567") == 0,
+            L"vswprintf_s fallback: output that exactly fits");
+      CHECK(CallVswprintf(fallback::vswprintf_s, text, 8, nullptr) == -1,
+            L"vswprintf_s fallback: null format");
+
+      const SplitResult whole =
+          Split(fallback::_wsplitpath_s, L"C:\\dir\\file.txt", 40, 40, 40, 40);
+      CHECK(whole.code == 0 && wcscmp(whole.drive, L"C:") == 0 &&
+                wcscmp(whole.dir, L"\\dir\\") == 0 && wcscmp(whole.fname, L"file") == 0 &&
+                wcscmp(whole.ext, L".txt") == 0,
+            L"_wsplitpath_s fallback returned " << whole.code << L": \"" << whole.drive << L"\" \""
+                                                << whole.dir << L"\" \"" << whole.fname << L"\" \""
+                                                << whole.ext << L"\"");
+      // A dot in a directory name is not an extension.
+      const SplitResult dotted = Split(fallback::_wsplitpath_s, L"dir.d\\file", 40, 40, 40, 40);
+      CHECK(dotted.code == 0 && wcscmp(dotted.dir, L"dir.d\\") == 0 &&
+                wcscmp(dotted.fname, L"file") == 0 && dotted.ext[0] == 0,
+            L"_wsplitpath_s fallback: a dot before the last slash");
+      // One piece too small empties all four.
+      const SplitResult small = Split(fallback::_wsplitpath_s, L"C:\\dir\\file.txt", 40, 40, 4, 40);
+      CHECK(small.code == ERANGE && small.drive[0] == 0 && small.dir[0] == 0 &&
+                small.fname[0] == 0 && small.ext[0] == 0,
+            L"_wsplitpath_s fallback: a name that does not fit should be ERANGE and empty every "
+            L"buffer, returned "
+                << small.code);
+      wchar_t stray[4] = L"###";
+      CHECK(fallback::_wsplitpath_s(L"a", stray, 0, nullptr, 0, nullptr, 0, nullptr, 0) == EINVAL,
+            L"_wsplitpath_s fallback: a buffer with a size of zero");
+    }
+
+    // --- The fallbacks against the real functions --------------------------
+    //
+    // The only check of the fallbacks that does not rest on a reading of the
+    // documentation, and only possible where msvcrt.dll has the real ones:
+    // Vista and later. On XP there is nothing to compare with, and on Wine
+    // the comparison would be with Wine's own reimplementation, which
+    // differs from Microsoft's in corners of its own.
+    if (IsRunningOnWine()) {
+      std::wcout << L"    Not compared with msvcrt.dll: this one is Wine's" << std::endl;
+      return;
+    }
+    using Handler =
+        void(__cdecl*)(const wchar_t*, const wchar_t*, const wchar_t*, unsigned int, uintptr_t);
+    const auto set_handler =
+        MsvcrtExport<Handler(__cdecl*)(Handler)>("_set_invalid_parameter_handler");
+    Handler previous = nullptr;
+    if (set_handler != nullptr) {
+      previous = set_handler(IgnoreInvalidParameter);
+    }
+    const bool errors_are_safe = set_handler != nullptr;
+
+    CompareStringFunction<char>(L"strcpy_s", DropCount<char>{fallback::strcpy_s},
+                                DropCount<char>{MsvcrtExport<Uncounted<char>>("strcpy_s")}, false,
+                                errors_are_safe);
+    CompareStringFunction<wchar_t>(L"wcscpy_s", DropCount<wchar_t>{fallback::wcscpy_s},
+                                   DropCount<wchar_t>{MsvcrtExport<Uncounted<wchar_t>>("wcscpy_s")},
+                                   false, errors_are_safe);
+    CompareStringFunction<char>(L"strcat_s", DropCount<char>{fallback::strcat_s},
+                                DropCount<char>{MsvcrtExport<Uncounted<char>>("strcat_s")}, false,
+                                errors_are_safe);
+    CompareStringFunction<wchar_t>(L"wcscat_s", DropCount<wchar_t>{fallback::wcscat_s},
+                                   DropCount<wchar_t>{MsvcrtExport<Uncounted<wchar_t>>("wcscat_s")},
+                                   false, errors_are_safe);
+    CompareStringFunction<char>(L"strncpy_s", fallback::strncpy_s,
+                                MsvcrtExport<Counted<char>>("strncpy_s"), true, errors_are_safe);
+    CompareStringFunction<wchar_t>(L"wcsncpy_s", fallback::wcsncpy_s,
+                                   MsvcrtExport<Counted<wchar_t>>("wcsncpy_s"), true,
+                                   errors_are_safe);
+    CompareStringFunction<char>(L"strncat_s", fallback::strncat_s,
+                                MsvcrtExport<Counted<char>>("strncat_s"), true, errors_are_safe);
+    CompareStringFunction<wchar_t>(L"wcsncat_s", fallback::wcsncat_s,
+                                   MsvcrtExport<Counted<wchar_t>>("wcsncat_s"), true,
+                                   errors_are_safe);
+
+    using SplitFn = errno_t(__cdecl*)(const wchar_t*, wchar_t*, size_t, wchar_t*, size_t, wchar_t*,
+                                      size_t, wchar_t*, size_t);
+    if (const auto real_split = MsvcrtExport<SplitFn>("_wsplitpath_s")) {
+      const wchar_t* const kPaths[] = {L"",
+                                       L"C:",
+                                       L"C:\\",
+                                       L"C:\\dir\\file.txt",
+                                       L"C:/dir/sub/file.tar.gz",
+                                       L"file",
+                                       L"file.",
+                                       L".hidden",
+                                       L"dir\\",
+                                       L"dir.d\\file",
+                                       L"C:file",
+                                       L"CD:\\x",
+                                       L":",
+                                       L"..",
+                                       L"C:\\a.b\\",
+                                       L"x:y:z.q",
+                                       L"/",
+                                       L".",
+                                       L"\\\\server\\share\\f.x",
+                                       L"\\\\?\\C:\\dir\\f.txt"};
+      const size_t kSizes[]         = {0, 1, 2, 3, 4, 5, 8, 40};
+      int compared = 0, skipped = 0, different = 0;
+      for (const wchar_t* path : kPaths) {
+        for (size_t drive : kSizes) {
+          for (size_t dir : kSizes) {
+            for (size_t fname : kSizes) {
+              for (size_t ext : kSizes) {
+                const SplitResult ours =
+                    Split(fallback::_wsplitpath_s, path, drive, dir, fname, ext);
+                if (ours.code != 0 && !errors_are_safe) {
+                  ++skipped;
+                  continue;
+                }
+                const SplitResult theirs = Split(real_split, path, drive, dir, fname, ext);
+                ++compared;
+                if (ours.code != theirs.code ||
+                    (drive && !SameString(ours.drive, theirs.drive, 40)) ||
+                    (dir && !SameString(ours.dir, theirs.dir, 40)) ||
+                    (fname && !SameString(ours.fname, theirs.fname, 40)) ||
+                    (ext && !SameString(ours.ext, theirs.ext, 40))) {
+                  if (++different <= 5) {
+                    CHECK(false, L"_wsplitpath_s: \"" << path << L"\" into buffers of " << drive
+                                                      << L", " << dir << L", " << fname << L", "
+                                                      << ext << L": msvcrt.dll gave " << theirs.code
+                                                      << L", the fallback " << ours.code);
+                  } else {
+                    ++g_failures;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      std::wcout << L"    _wsplitpath_s: " << compared << L" cases compared with msvcrt.dll, "
+                 << different << L" different";
+      if (skipped != 0) {
+        std::wcout << L" (" << skipped << L" error cases not tried: no handler to install)";
+      }
+      std::wcout << std::endl;
+    }
+
+    using VswprintfFn = int(__cdecl*)(wchar_t*, size_t, const wchar_t*, va_list);
+    if (const auto real_vswprintf = MsvcrtExport<VswprintfFn>("vswprintf_s")) {
+      const wchar_t* const kFormats[] = {L"", L"x", L"%d", L"ab%dcd", L"%5d", L"%s|%d", L"%ls!"};
+      const size_t kSizes[]           = {1, 2, 5, 6, 7, 8, 9, 20};
+      const int kValues[]             = {0, 7, 123456, -5};
+      int compared = 0, skipped = 0, different = 0;
+      for (const wchar_t* format : kFormats) {
+        for (size_t size : kSizes) {
+          for (int value : kValues) {
+            const bool has_string = wcschr(format, L's') != nullptr;
+            wchar_t ours[24], theirs[24];
+            for (int i = 0; i < 24; ++i) {
+              ours[i] = theirs[i] = L'#';
+            }
+            errno = 0;
+            const int our_result =
+                has_string ? CallVswprintf(fallback::vswprintf_s, ours, size, format, L"hey", value)
+                           : CallVswprintf(fallback::vswprintf_s, ours, size, format, value);
+            const int our_errno = errno;
+            if (our_result < 0 && !errors_are_safe) {
+              ++skipped;
+              continue;
+            }
+            errno = 0;
+            const int their_result =
+                has_string ? CallVswprintf(real_vswprintf, theirs, size, format, L"hey", value)
+                           : CallVswprintf(real_vswprintf, theirs, size, format, value);
+            const int their_errno = errno;
+            ++compared;
+            if (our_result != their_result || !SameString(ours, theirs, 24) ||
+                (our_result < 0 && our_errno != their_errno)) {
+              if (++different <= 5) {
+                CHECK(false, L"vswprintf_s: \"" << format << L"\" with " << value << L" into "
+                                                << size << L": msvcrt.dll gave " << their_result
+                                                << L" (errno " << their_errno << L"), the fallback "
+                                                << our_result << L" (errno " << our_errno << L")");
+              } else {
+                ++g_failures;
+              }
+            }
+          }
+        }
+      }
+      std::wcout << L"    vswprintf_s: " << compared << L" cases compared with msvcrt.dll, "
+                 << different << L" different";
+      if (skipped != 0) {
+        std::wcout << L" (" << skipped << L" error cases not tried: no handler to install)";
+      }
+      std::wcout << std::endl;
+    }
+
+    if (set_handler != nullptr) {
+      set_handler(previous);
+    }
+  }
+
+ #endif // defined(WINWRAP_STATIC)
+
+#endif // defined(WINWRAP_CRT_THUNKS)
+
 } // namespace
 
 int wmain(int argc, WCHAR* argv[]) {
@@ -4243,6 +4753,12 @@ int wmain(int argc, WCHAR* argv[]) {
   TestPreciseSystemTime();
   TestProcessImageName();
   TestPlainNames();
+#if defined(WINWRAP_CRT_THUNKS)
+  TestCrtSecure();
+ #if defined(WINWRAP_STATIC)
+  TestCrtSecureFallbacks();
+ #endif
+#endif
   TestThreadpoolTimer();
   TestThreadpoolWait();
   TestIoCancellation();

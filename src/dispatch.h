@@ -48,6 +48,10 @@ namespace winwrap {
   inline constexpr wchar_t kUser32[]   = L"user32.dll";
   inline constexpr wchar_t kAdvapi32[] = L"advapi32.dll";
   inline constexpr wchar_t kNtDll[]    = L"ntdll.dll";
+  // The C runtime that is part of Windows, for crt/crt_secure.cc. Loaded in
+  // any program that file is compiled into, since such a program imports its
+  // whole C runtime from it.
+  inline constexpr wchar_t kMsvcrt[] = L"msvcrt.dll";
 
   // Which of those a function comes from. An enum rather than the name at each
   // call site, so the module handle is cached once per DLL instead of once per
@@ -62,7 +66,7 @@ namespace winwrap {
   // function" to any process that had not happened to load the DLL yet, and
   // cache it -- which is a bug winwrap has had. They go through
   // LoadSystemLibrary and ResolveFrom below instead.
-  enum class Module { hKernel32, hUser32, hAdvapi32, hNtDll, kCount };
+  enum class Module { hKernel32, hUser32, hAdvapi32, hNtDll, hMsvcrt, kCount };
 
   // Stored in a slot when the running Windows has no such function. Any value
   // that cannot be a real code address will do; 1 is not writable, not

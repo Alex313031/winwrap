@@ -72,6 +72,21 @@ ORDINAL_NAMES = {
 }
 
 
+# The C runtime that is part of Windows. Its functions are covered only for
+# a MinGW build against it, and are listed by WINWRAP_REDIRECT_CRT; see
+# src/crt/crt_secure.h. Kept apart from SYSTEM_DLLS because the names mean
+# nothing in any other DLL: ucrtbase.dll exports a wcscpy_s too, and a program
+# importing that one is not missing anything.
+CRT_DLL = 'msvcrt.dll'
+
+
+def covered_crt_functions(path=REDIRECTS):
+    """Every msvcrt.dll function winwrap redirects. May be empty."""
+    text = open(path, encoding='utf-8').read()
+    text = re.sub(r'#define WINWRAP_REDIRECT.*?\n(?:.*\\\n)*.*\n', '', text)
+    return set(re.findall(r'WINWRAP_REDIRECT_CRT\((\w+)\)', text))
+
+
 def covered_functions(path=REDIRECTS):
     """Every function winwrap redirects, read from static_redirects.cc."""
     text = open(path, encoding='utf-8').read()
@@ -204,7 +219,7 @@ class PE:
         return result
 
 
-def check(path, covered, min_os, show_all):
+def check(path, covered, min_os, show_all, covered_crt=frozenset()):
     """Reports on one binary. Returns the number of problems found."""
     try:
         pe = PE(open(path, 'rb').read())
@@ -231,6 +246,20 @@ def check(path, covered, min_os, show_all):
                 for name in lost:
                     print('           %s' % name)
 
+    # 1b. The same for msvcrt.dll's own functions. The shared form does not
+    # supply these, so a program linked to winwrap.dll is not held to them.
+    uses_shared = 'winwrap.dll' in static or 'winwrap.dll' in delayed
+    lost = sorted(static.get(CRT_DLL, set()) & covered_crt)
+    if lost and not uses_shared:
+        problems += len(lost)
+        print('  FAIL   %s supplies %d function(s) winwrap covers:'
+              % (CRT_DLL, len(lost)))
+        for name in lost:
+            print('           %s' % name)
+    elif lost:
+        print('  note   %s supplies %d function(s) that only the static form '
+              'of winwrap covers: %s' % (CRT_DLL, len(lost), ', '.join(lost)))
+
     # 2. The shared form, where those names should come from winwrap.dll.
     from_winwrap = sorted(
         (static.get('winwrap.dll', set()) | delayed.get('winwrap.dll', set()))
@@ -256,7 +285,9 @@ def check(path, covered, min_os, show_all):
             for dll in sorted(table):
                 print('  [%s] %s (%d)' % (title, dll, len(table[dll])))
                 for name in sorted(table[dll]):
-                    mark = '   <- covered by winwrap' if name in covered else ''
+                    mark = ''
+                    if name in covered or (dll == CRT_DLL and name in covered_crt):
+                        mark = '   <- covered by winwrap'
                     print('      %s%s' % (name, mark))
 
     if not problems:
@@ -279,7 +310,8 @@ def main():
     args = parser.parse_args()
 
     covered = covered_functions()
-    problems = sum(check(path, covered, args.min_os, args.show_all) or 0
+    covered_crt = covered_crt_functions()
+    problems = sum(check(path, covered, args.min_os, args.show_all, covered_crt) or 0
                    for path in args.binaries)
     print()
     if problems:
