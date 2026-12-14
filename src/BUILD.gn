@@ -76,6 +76,7 @@ _winwrap_sources = [
   "dbghelp.cc",
   "directories.cc",
   "dispatch.cc",
+  "dwm.cc",
   "dispatch.h",
   "etw.cc",
   "extra.cc",

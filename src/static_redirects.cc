@@ -332,6 +332,11 @@ WINWRAP_REDIRECT(EndBufferedAnimation, 8);
 WINWRAP_REDIRECT(BufferedPaintRenderAnimation, 8);
 WINWRAP_REDIRECT(BufferedPaintStopAllAnimations, 4);
 
+// dwmapi, a DLL XP does not have at all. 8 and 16: two pointers, then a
+// window, a DWORD, a pointer and a DWORD.
+WINWRAP_REDIRECT(DwmGetColorizationColor, 8);
+WINWRAP_REDIRECT(DwmSetWindowAttribute, 16);
+
 // iphlpapi, delay-imported by node as shell32 is. 8 and 12: an index and a
 // pointer, then two pointers and a SIZE_T.
 WINWRAP_REDIRECT(ConvertInterfaceIndexToLuid, 8);

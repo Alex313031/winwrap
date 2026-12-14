@@ -4382,6 +4382,46 @@ namespace {
     CHECK(hr == S_OK, L"BufferedPaintStopAllAnimations returned " << Hex(hr));
   }
 
+  void TestDwm() {
+    std::wcout << L"  DwmGetColorizationColor, DwmSetWindowAttribute" << std::endl;
+
+    // Loaded first, so that the question below is about the system and not
+    // about whether anything has used dwmapi yet. XP has no such file.
+    ::LoadLibraryW(L"dwmapi.dll");
+    DWORD color = 0;
+    BOOL opaque = FALSE;
+    HRESULT hr  = ::DwmGetColorizationColor(&color, &opaque);
+    if (SystemHas(L"dwmapi.dll", "DwmGetColorizationColor")) {
+      // The compositor's own answer, which depends on the machine: printed,
+      // not judged.
+      std::wcout << L"    forwarded to the system's own, which returned " << Hex(hr)
+                 << L" and the colour " << Hex(color) << std::endl;
+      return;
+    }
+
+    // No compositor: the colour of the active title bar, opaque, in the
+    // 0xAARRGGBB order this function uses and a COLORREF does not.
+    const COLORREF caption = ::GetSysColor(COLOR_ACTIVECAPTION);
+    const DWORD expected   = 0xFF000000u | (static_cast<DWORD>(GetRValue(caption)) << 16) |
+                             (static_cast<DWORD>(GetGValue(caption)) << 8) | GetBValue(caption);
+    CHECK(hr == S_OK && color == expected && opaque == TRUE,
+          L"DwmGetColorizationColor returned " << Hex(hr) << L", the colour " << Hex(color)
+                                               << L" where the title bar is " << Hex(expected)
+                                               << L", opaque " << opaque);
+    // The second pointer is optional here; the first is the point of the call.
+    color = 0;
+    CHECK(::DwmGetColorizationColor(&color, nullptr) == S_OK && color == expected,
+          L"DwmGetColorizationColor without the opaque flag gave " << Hex(color));
+    CHECK(FAILED(::DwmGetColorizationColor(nullptr, &opaque)),
+          L"DwmGetColorizationColor accepted a null colour pointer");
+
+    // An instruction to a compositor that is not there.
+    BOOL value = TRUE;
+    hr = ::DwmSetWindowAttribute(::GetDesktopWindow(), 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */,
+                                 &value, sizeof(value));
+    CHECK(FAILED(hr), L"DwmSetWindowAttribute reported success (" << Hex(hr) << L")");
+  }
+
 #if defined(WINWRAP_CRT_THUNKS)
 
   void TestCrtSecure() {
@@ -4982,6 +5022,7 @@ int wmain(int argc, WCHAR* argv[]) {
   TestTaskDialog();
   TestDrawThemeTextEx();
   TestBufferedAnimation();
+  TestDwm();
   TestAppUserModelId();
   TestRegGetValue();
 

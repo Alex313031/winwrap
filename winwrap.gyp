@@ -219,6 +219,7 @@
         'src/dbghelp.cc',
         'src/directories.cc',
         'src/dispatch.cc',
+        'src/dwm.cc',
         'src/dispatch.h',
         'src/etw.cc',
         'src/extra.cc',

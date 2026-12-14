@@ -113,6 +113,8 @@ EXTERN ww_BeginBufferedAnimation : PROC
 EXTERN ww_EndBufferedAnimation : PROC
 EXTERN ww_BufferedPaintRenderAnimation : PROC
 EXTERN ww_BufferedPaintStopAllAnimations : PROC
+EXTERN ww_DwmGetColorizationColor : PROC
+EXTERN ww_DwmSetWindowAttribute : PROC
 EXTERN ww_ConvertInterfaceIndexToLuid : PROC
 EXTERN ww_ConvertInterfaceLuidToNameW : PROC
 EXTERN ww_SymGetSearchPathW : PROC
@@ -462,6 +464,14 @@ PUBLIC BufferedPaintStopAllAnimations
 BufferedPaintStopAllAnimations PROC
     jmp ww_BufferedPaintStopAllAnimations
 BufferedPaintStopAllAnimations ENDP
+PUBLIC DwmGetColorizationColor
+DwmGetColorizationColor PROC
+    jmp ww_DwmGetColorizationColor
+DwmGetColorizationColor ENDP
+PUBLIC DwmSetWindowAttribute
+DwmSetWindowAttribute PROC
+    jmp ww_DwmSetWindowAttribute
+DwmSetWindowAttribute ENDP
 PUBLIC ConvertInterfaceIndexToLuid
 ConvertInterfaceIndexToLuid PROC
     jmp ww_ConvertInterfaceIndexToLuid

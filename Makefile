@@ -219,6 +219,7 @@ OBJECTS = \
 	$(OBJDIR)\dbghelp.obj \
 	$(OBJDIR)\directories.obj \
 	$(OBJDIR)\dispatch.obj \
+	$(OBJDIR)\dwm.obj \
 	$(OBJDIR)\etw.obj \
 	$(OBJDIR)\extra.obj \
 	$(OBJDIR)\fibers.obj \

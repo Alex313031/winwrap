@@ -553,6 +553,19 @@ HRESULT WINAPI ww_EndBufferedAnimation(HANDLE hbpAnimation, BOOL fUpdateTarget);
 BOOL WINAPI ww_BufferedPaintRenderAnimation(HWND hwnd, HDC hdcTarget);
 HRESULT WINAPI ww_BufferedPaintStopAllAnimations(HWND hwnd);
 
+// --- Desktop Window Manager ------------------------------------------------
+// dwmapi, Vista. XP has no dwmapi.dll, so these are first of all what lets a
+// program that imports them start. See dwm.cc.
+//
+// The colorization colour is the active title bar's below Vista: the
+// nearest thing XP has to an accent colour.
+HRESULT WINAPI ww_DwmGetColorizationColor(DWORD* pcrColorization, BOOL* pfOpaqueBlend);
+// Always fails below Vista, as it does wherever composition is off.
+HRESULT WINAPI ww_DwmSetWindowAttribute(HWND hwnd,
+                                        DWORD dwAttribute,
+                                        LPCVOID pvAttribute,
+                                        DWORD cbAttribute);
+
 #ifdef WINWRAP_DLL
 HRESULT CALLBACK DllGetVersion(DLLVERSIONINFO* pDvi);
 #endif // WINWRAP_DLL

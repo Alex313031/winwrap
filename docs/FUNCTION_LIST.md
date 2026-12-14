@@ -82,6 +82,8 @@ functions together, which therefore only defer from Windows 7 (Vista has no
 | `EndBufferedAnimation` | uxtheme | Vista | Always `E_HANDLE`; no buffer was ever issued |
 | `BufferedPaintRenderAnimation` | uxtheme | Vista | Always `FALSE`: no animation is in progress |
 | `BufferedPaintStopAllAnimations` | uxtheme | Vista | `S_OK`; nothing is animating |
+| `DwmGetColorizationColor` | dwmapi | Vista | The colour of the active title bar, opaque: XP's nearest thing to an accent colour. XP has no `dwmapi.dll` at all |
+| `DwmSetWindowAttribute` | dwmapi | Vista | Always `DWM_E_COMPOSITIONDISABLED`; there is no compositor to instruct |
 | `SHGetKnownFolderPath` | shell32 | Vista | The 44 folder IDs that have a CSIDL (46 on x64), through `SHGetFolderPathW`. Folders Vista introduced fail with `ERROR_FILE_NOT_FOUND`. Loads shell32 and ole32 -- see INCOMPLETE_FUNCS.md |
 | `ConvertInterfaceIndexToLuid` | iphlpapi | Vista | `GetIfEntry` for the interface's type; the index stands in for the LUID's own number, XP having no LUIDs. Loads iphlpapi -- see INCOMPLETE_FUNCS.md |
 | `ConvertInterfaceLuidToNameW` | iphlpapi | Vista | Formats `<type>_<number>` the way Windows does, `iftype<N>_<number>` for a type without a name. With the one above, this is libuv's `uv_if_indextoname()` |

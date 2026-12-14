@@ -111,6 +111,7 @@
     <ClCompile Include="dbghelp.cc" />
     <ClCompile Include="directories.cc" />
     <ClCompile Include="dispatch.cc" />
+    <ClCompile Include="dwm.cc" />
     <ClCompile Include="etw.cc" />
     <ClCompile Include="extra.cc" />
     <ClCompile Include="fibers.cc" />

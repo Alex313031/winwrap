@@ -467,6 +467,23 @@ The error for a null theme is `E_HANDLE`, and for a null DC, text or
 rectangle `E_INVALIDARG`. Those are reasonable codes and not ones checked
 against the real function, which a caller should not depend on either way.
 
+### `DwmGetColorizationColor`: the title bar's colour
+
+XP has no Desktop Window Manager and so no colorization colour. What programs
+want from this function, though, is the user's accent colour, and XP has
+something that serves: the colour of the active title bar
+(`GetSysColor(COLOR_ACTIVECAPTION)`). That is returned, with full alpha and
+the opaque flag set.
+
+It is an approximation in two ways. A visual style draws its title bar from
+a bitmap, often a gradient, and this is the single colour the style declares
+for it; with the classic theme it is exact. And it changes with the theme,
+not with a setting of its own.
+
+A caller that takes success to mean the desktop is composited would be
+wrong. `DwmSetWindowAttribute` says otherwise, as would
+`DwmIsCompositionEnabled`, which winwrap does not supply.
+
 ### `GetCurrentProcessorNumber`: a hint
 
 Derived from the CPUID initial APIC ID. It can be stale the moment it is
@@ -729,6 +746,7 @@ No emulation is possible. Each returns the error its callers already test for.
 | `BeginBufferedAnimation` | Null, and both DCs cleared | XP has no engine that fades a control between two states, and winwrap builds none. Null is the failure every caller already handles by drawing the control directly, so a control changes state at once, as XP's own do. |
 | `EndBufferedAnimation` | `E_HANDLE` | `BeginBufferedAnimation` is the only source of buffers and here it has never issued one. |
 | `GetThemeTransitionDuration` | `HRESULT_FROM_WIN32(ERROR_NOT_FOUND)`, duration set to 0 | XP's themes define no transition durations. The code is the one uxtheme gives for a property a theme lacks; the zero is for callers that read the duration without checking. |
+| `DwmSetWindowAttribute` | `DWM_E_COMPOSITIONDISABLED` | Every attribute is an instruction to the compositor, and XP has none. It is the error a caller on Vista or 7 gets with composition switched off. |
 | `RegisterApplicationRestart` | `E_NOTIMPL` | XP has no Restart Manager. |
 | `UnregisterApplicationRestart` | `E_NOTIMPL` | To agree with its other half. |
 | `GetApplicationRestartSettings` | `E_NOTIMPL` | To agree with the two above. The real function reports a process that never registered as `HRESULT_FROM_WIN32(ERROR_NOT_FOUND)`; a caller that tests for that exact code takes its error path instead. |

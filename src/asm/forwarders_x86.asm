@@ -116,6 +116,8 @@ EXTERN _ww_BeginBufferedAnimation@32 : PROC
 EXTERN _ww_EndBufferedAnimation@8 : PROC
 EXTERN _ww_BufferedPaintRenderAnimation@8 : PROC
 EXTERN _ww_BufferedPaintStopAllAnimations@4 : PROC
+EXTERN _ww_DwmGetColorizationColor@8 : PROC
+EXTERN _ww_DwmSetWindowAttribute@16 : PROC
 EXTERN _ww_ConvertInterfaceIndexToLuid@8 : PROC
 EXTERN _ww_ConvertInterfaceLuidToNameW@12 : PROC
 EXTERN _ww_SymGetSearchPathW@12 : PROC
@@ -297,6 +299,10 @@ PUBLIC __imp__BufferedPaintRenderAnimation@8
 __imp__BufferedPaintRenderAnimation@8 dd _ww_BufferedPaintRenderAnimation@8
 PUBLIC __imp__BufferedPaintStopAllAnimations@4
 __imp__BufferedPaintStopAllAnimations@4 dd _ww_BufferedPaintStopAllAnimations@4
+PUBLIC __imp__DwmGetColorizationColor@8
+__imp__DwmGetColorizationColor@8 dd _ww_DwmGetColorizationColor@8
+PUBLIC __imp__DwmSetWindowAttribute@16
+__imp__DwmSetWindowAttribute@16 dd _ww_DwmSetWindowAttribute@16
 PUBLIC __imp__ConvertInterfaceIndexToLuid@8
 __imp__ConvertInterfaceIndexToLuid@8 dd _ww_ConvertInterfaceIndexToLuid@8
 PUBLIC __imp__ConvertInterfaceLuidToNameW@12

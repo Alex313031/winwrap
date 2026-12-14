@@ -46,6 +46,8 @@ EXPORTS
     CreateWaitableTimerExW@16 = ww_CreateWaitableTimerExW@16
     DllGetVersion@4
     DrawThemeTextEx@36 = ww_DrawThemeTextEx@36
+    DwmGetColorizationColor@8 = ww_DwmGetColorizationColor@8
+    DwmSetWindowAttribute@16 = ww_DwmSetWindowAttribute@16
     EndBufferedAnimation@8 = ww_EndBufferedAnimation@8
     EventRegister@16 = ww_EventRegister@16
     EventSetInformation@20 = ww_EventSetInformation@20

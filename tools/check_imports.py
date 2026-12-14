@@ -60,7 +60,8 @@ REDIRECTS = os.path.join(ROOT, 'src', 'static_redirects.cc')
 # from winwrap.dll is the shared form working correctly.
 SYSTEM_DLLS = frozenset(
     ['kernel32.dll', 'advapi32.dll', 'user32.dll', 'shell32.dll', 'ntdll.dll',
-     'iphlpapi.dll', 'dbghelp.dll', 'comctl32.dll', 'uxtheme.dll'])
+     'iphlpapi.dll', 'dbghelp.dll', 'comctl32.dll', 'uxtheme.dll',
+     'dwmapi.dll'])
 
 # Covered functions that import libraries bind by ordinal rather than by name.
 # An ordinal import carries no name, so without this table a consumer still

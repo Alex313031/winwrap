@@ -157,6 +157,7 @@ SOURCES := \
 	dbghelp \
 	directories \
 	dispatch \
+	dwm \
 	etw \
 	extra \
 	fibers \
