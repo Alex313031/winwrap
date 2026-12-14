@@ -249,7 +249,7 @@ Winwrap can also be built using GN/Ninja. This is the form Chromium and
 Electron use, and the one place `static_redirects.cc` is compiled rather than
 the `.asm` pair, since those trees build with clang-cl regardless.
 
-Two arguments, declared in `src/winwrap.gni`:
+Two arguments, declared in `winwrap.gni`:
 
 ```gn
 use_winwrap = true            # link it at all; off by default

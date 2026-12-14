@@ -303,7 +303,7 @@ For a list of other projects that use winwrap, see [CONSUMERS.md](CONSUMERS.md).
 This is how winwrap is able to be built in tree using Chromium's native tools, and linked
 to all targets.
 
-Sync it to `//third_party/winwrap` — `BUILD.gn` and `src/winwrap.gni` ship in this
+Sync it to `//third_party/winwrap` — `BUILD.gn` and `winwrap.gni` ship in this
 repository, so they are in place after any `gclient sync` — then turn it on with
 the two arguments described in
 [BUILDING.md](./BUILDING.md#using-chromiumelectrons-gn-system):

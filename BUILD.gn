@@ -2,7 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//third_party/winwrap/src/winwrap.gni")
+import("//third_party/winwrap/winwrap.gni")
 
 assert(is_win || target_os == "win",
        "winwrap is only valid for Windows targets")

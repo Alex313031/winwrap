@@ -123,7 +123,7 @@
 # ---------------------------------------------------------------------------
 # Only the static form is built
 #
-# src/winwrap.gni defaults is_component_winwrap to false, and static is what a
+# winwrap.gni defaults is_component_winwrap to false, and static is what a
 # self-contained executable wants. The shared form would need winwrap.def
 # through ModuleDefinitionFile, winwrap.rc compiled in, winwrap_dll.cc added
 # and the MSVC static CRT; it is not built here until something wants one

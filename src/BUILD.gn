@@ -2,7 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//third_party/winwrap/src/winwrap.gni")
+import("//third_party/winwrap/winwrap.gni")
 
 # winwrap has to run on the oldest target itself, so it gets none of the
 # toolchain's newer-Windows assumptions and may not be instrumented with

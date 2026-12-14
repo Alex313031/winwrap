@@ -1,6 +1,6 @@
 # Stress tests winwrap library functions
 
-import("//third_party/winwrap/src/winwrap.gni")
+import("//third_party/winwrap/winwrap.gni")
 
 group("winwrap_tests") {
   testonly = true
