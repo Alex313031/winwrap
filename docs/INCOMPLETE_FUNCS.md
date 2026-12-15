@@ -490,21 +490,37 @@ Only where the system itself refuses a flag, which is XP for all of them and
 Vista and 7 without update KB2533623 for the `LOAD_LIBRARY_SEARCH_*` ones.
 Everywhere else the call is the system's and nothing here applies.
 
-`LOAD_LIBRARY_SEARCH_SYSTEM32` with a bare name is loaded from the system
-directory by its full path. That is complete: the file cannot come from
-anywhere else.
+A Windows that has the flags keeps its own answer, refusals included.
+Whether it has them is read from whether kernel32 exports `AddDllDirectory`,
+which arrived with them. The two Windows 10 flags
+(`LOAD_LIBRARY_SAFE_CURRENT_DIRS`, `LOAD_LIBRARY_SEARCH_SYSTEM32_NO_FORWARDER`)
+are taken off first and on their own, so that Windows 8, and Vista and 7 with
+the update, go on getting the flags they do know.
 
-The other search flags (`_APPLICATION_DIR`, `_DEFAULT_DIRS`, `_USER_DIRS`,
-`LOAD_LIBRARY_SAFE_CURRENT_DIRS`), alone or combined, become the standard
-search order. That is wider than what was asked for, since it includes the
-current directory and `PATH`. A program that used these flags to keep a DLL
-from being found in the current directory does not get that protection on
-such a Windows; it did not have it before either, the call having failed.
-`LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR` with a full path becomes
-`LOAD_WITH_ALTERED_SEARCH_PATH`, which means the same.
+A bare name is loaded by its full path from each directory the flags name:
+the application's for `_APPLICATION_DIR`, the system's for `_SYSTEM32`, both
+in that order for `_DEFAULT_DIRS`. The current directory and `PATH` are not
+searched, which is the protection the flags are for. Two things come before
+the directories, as they do in the real function: a module of that name
+already in the process, and a name the program's manifest redirects, which is
+loaded by name so that the redirect applies (comctl32 version 6).
+`_USER_DIRS` adds nothing: its directories come from `AddDllDirectory`, which
+such a Windows does not have.
+
+A name with a path is loaded as named. `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR`
+with a full path becomes `LOAD_WITH_ALTERED_SEARCH_PATH`, which means the
+same. With the other flags the DLL's own dependencies are found by the
+standard search, which is wider than what was asked for: it includes the
+current directory and `PATH`. That part cannot be narrowed from outside the
+loader.
+
+Two misuses are refused with `ERROR_INVALID_PARAMETER`, as a Windows with the
+flags refuses them: `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR` without a full path,
+and `LOAD_WITH_ALTERED_SEARCH_PATH` together with a search flag.
 
 `LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE` and `LOAD_LIBRARY_AS_IMAGE_RESOURCE`
-become `LOAD_LIBRARY_AS_DATAFILE`. Resources load as before. The first no
+are kept where the system knows them, which is Vista and 7 without the
+update, and on XP become `LOAD_LIBRARY_AS_DATAFILE`. Resources load as before. The first no
 longer keeps other programs from writing to the file while it is loaded, and
 the second gives a handle to a file mapped as data and not as an image, which
 matters only to code that reads the mapping itself.

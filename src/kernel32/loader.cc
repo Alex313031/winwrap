@@ -12,31 +12,60 @@
 // the system directory, in the way it is now told to, gets nothing at all.
 //
 // So the system is asked first, exactly as the caller asked. Only when it
-// refuses with that error, and one of these flags was set, is the call made
-// again in a form the old Windows understands. Windows that know the flags
-// never reach the second call, and nothing is decided from a version number:
-// a Windows 7 with the update and one without are told apart by what they
-// answer.
+// refuses with that error, and one of these flags was set, is anything else
+// tried, and then in stages, each taking off no more than it has to:
 //
-// === What each flag becomes ===
+//   1. The two Windows 10 flags come off, and the system is asked again.
+//      Windows 8, and Vista and 7 with the update, refuse those two and
+//      accept the rest, and must go on getting the rest.
+//   2. If kernel32 has AddDllDirectory, it stops there and the failure is
+//      the caller's. That export arrived together with the search flags and
+//      is how Microsoft says to test for them. A Windows that has the flags
+//      and still says "invalid parameter" means it: the flags were combined
+//      wrongly, or LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR was given a relative
+//      name. Retrying that without the flags would load, from the current
+//      directory or PATH, what a current Windows refuses to load at all.
+//   3. Otherwise the search flags are carried out by hand, as below, with
+//      the "as a file" flags left on: Vista and 7 without the update know
+//      those.
+//   4. Only if that is refused in turn do the "as a file" flags come off.
 //
-// LOAD_LIBRARY_SEARCH_SYSTEM32, the common one. Its purpose is that a system
-// DLL named without a path cannot be answered by a file planted beside the
-// program or in the current directory. The old way to get that is to name
-// the file in full, so a bare name is loaded from the system directory by
-// its whole path. This keeps what the flag is for.
+// Nothing is decided from a version number: a Windows 7 with the update and
+// one without are told apart by what they export and what they answer.
 //
-// LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR with a full path means "find this DLL's
-// own dependencies next to it first", which is what
-// LOAD_WITH_ALTERED_SEARCH_PATH has always meant.
+// === What the search flags become ===
 //
-// The remaining search flags, alone or combined -- the application
-// directory, the default directories, directories added with AddDllDirectory
-// -- become the standard search. That is wider than what was asked for: it
-// includes the current directory and PATH. It cannot be narrowed without
-// reimplementing the search, and an old Windows without these flags has no
-// AddDllDirectory either, so no caller there can have set up the directories
-// the flags refer to.
+// The same two misuses a current Windows refuses are refused here, with the
+// same error, so that a program meets them on the machine it is written on
+// and not only on an old one: LOAD_WITH_ALTERED_SEARCH_PATH together with a
+// search flag, and LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR without a full path.
+//
+// A name with a path in it is loaded as named. The flags then only say where
+// its dependencies are looked for, and LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR with
+// a full path means "next to it first", which is what
+// LOAD_WITH_ALTERED_SEARCH_PATH has always meant. For the other flags the
+// dependencies get the standard search, which is wider than was asked for.
+//
+// A bare name is found the way the flags say, in this order:
+//
+//   - A module of that name already in the process is the answer, as it is
+//     for the real function, whatever directory it came from.
+//   - A name the program's manifest redirects is loaded by name, so that the
+//     redirect applies. This is comctl32 version 6: asked for by its full
+//     path in the system directory, it would be version 5. The redirect is
+//     resolved before any directory is searched, so nothing can be planted
+//     in front of it.
+//   - Otherwise by full path, from each directory the flags name: the
+//     application's for LOAD_LIBRARY_SEARCH_APPLICATION_DIR, the system's
+//     for LOAD_LIBRARY_SEARCH_SYSTEM32, both in that order for
+//     LOAD_LIBRARY_SEARCH_DEFAULT_DIRS. The current directory and PATH are
+//     never tried, which is what the flags are for.
+//
+// LOAD_LIBRARY_SEARCH_USER_DIRS names the directories given to
+// AddDllDirectory. A Windows that reaches here has no AddDllDirectory, so
+// there are none, and the flag adds nothing to the list.
+//
+// === What the "as a file" flags become ===
 //
 // LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE and LOAD_LIBRARY_AS_IMAGE_RESOURCE become
 // LOAD_LIBRARY_AS_DATAFILE: the file is mapped for its resources and no code
@@ -66,15 +95,142 @@ namespace {
   constexpr DWORD kSafeCurrentDirs      = 0x00002000; // Windows 10
   constexpr DWORD kSearchSystem32NoFwd  = 0x00004000; // Windows 10
 
-  constexpr DWORD kAsFileFlags = kAsImageResource | kAsDatafileExclusive;
-  constexpr DWORD kSearchFlags = kSearchDllLoadDir | kSearchApplicationDir | kSearchUserDirs |
-                                 kSearchSystem32 | kSearchDefaultDirs | kSafeCurrentDirs |
-                                 kSearchSystem32NoFwd;
+  constexpr DWORD kAsFileFlags     = kAsImageResource | kAsDatafileExclusive;
+  constexpr DWORD kWin8SearchFlags = kSearchDllLoadDir | kSearchApplicationDir | kSearchUserDirs |
+                                     kSearchSystem32 | kSearchDefaultDirs;
+  constexpr DWORD kWin10Flags      = kSafeCurrentDirs | kSearchSystem32NoFwd;
+  // The loads that map a file and run nothing in it.
+  constexpr DWORD kNoCodeFlags = kAsDatafile | kAsFileFlags;
+
+  using LoadFn = HMODULE(WINAPI*)(LPCWSTR, HANDLE, DWORD);
 
   // Whether a name carries any path at all. The loader searches for a name
   // only when it does not.
   bool IsBareName(const wchar_t* name) {
     return !wcschr(name, L'\\') && !wcschr(name, L'/') && !wcschr(name, L':');
+  }
+
+  bool IsSeparator(wchar_t c) {
+    return c == L'\\' || c == L'/';
+  }
+
+  // A drive and a root, or a UNC name: a path that means the same file
+  // whatever the current directory is.
+  bool IsFullPath(const wchar_t* name) {
+    if (IsSeparator(name[0]) && IsSeparator(name[1])) {
+      return true;
+    }
+    return name[0] != L'\0' && name[1] == L':' && IsSeparator(name[2]);
+  }
+
+  // The errors that mean "no such file here", after which the next directory
+  // is worth trying. Any other failure is about a file that was found.
+  bool IsNotFound(DWORD error) {
+    return error == ERROR_MOD_NOT_FOUND || error == ERROR_FILE_NOT_FOUND ||
+           error == ERROR_PATH_NOT_FOUND;
+  }
+
+  // Whether the activation context in force -- the program's manifest, in
+  // practice -- redirects this DLL name to a side-by-side assembly.
+  bool IsRedirectedByManifest(const wchar_t* name) {
+    // The loader looks a name up with its default extension on, so the same
+    // is done here.
+    wchar_t with_extension[MAX_PATH] = {};
+    const size_t length              = wcslen(name);
+    if (!wcschr(name, L'.')) {
+      if (length + 4 >= MAX_PATH) {
+        return false;
+      }
+      memcpy(with_extension, name, length * sizeof(wchar_t));
+      memcpy(with_extension + length, L".dll", 5 * sizeof(wchar_t));
+      name = with_extension;
+    }
+    ACTCTX_SECTION_KEYED_DATA found = {};
+    found.cbSize                    = sizeof(found);
+    return ::FindActCtxSectionStringW(0, nullptr, ACTIVATION_CONTEXT_SECTION_DLL_REDIRECTION, name,
+                                      &found) != FALSE;
+  }
+
+  // `name` from `directory`, by its whole path.
+  HMODULE LoadFromDirectory(LoadFn system_fn,
+                            const wchar_t* directory,
+                            size_t directory_length,
+                            const wchar_t* name,
+                            HANDLE file,
+                            DWORD flags) {
+    wchar_t path[MAX_PATH]   = {};
+    const size_t name_length = wcslen(name);
+    if (directory_length == 0 || directory_length + 1 + name_length >= MAX_PATH) {
+      ::SetLastError(ERROR_MOD_NOT_FOUND);
+      return nullptr;
+    }
+    memcpy(path, directory, directory_length * sizeof(wchar_t));
+    path[directory_length] = L'\\';
+    // Terminator included; the bound above has left room for it.
+    memcpy(path + directory_length + 1, name, (name_length + 1) * sizeof(wchar_t));
+    return system_fn(path, file, flags);
+  }
+
+  // The load a Windows without the search flags can make in their place.
+  // `flags` has none of them left in it; `search` is the ones that were
+  // asked for. See the top of the file for each step.
+  HMODULE LoadWithoutSearchFlags(LoadFn system_fn,
+                                 const wchar_t* name,
+                                 HANDLE file,
+                                 DWORD flags,
+                                 DWORD search) {
+    if (!IsBareName(name)) {
+      // A full path whose own directory is to be searched for what it
+      // depends on. A file that is only mapped has no dependencies to find.
+      if ((search & kSearchDllLoadDir) != 0 && (flags & kNoCodeFlags) == 0) {
+        flags |= kAlteredSearchPath;
+      }
+      return system_fn(name, file, flags);
+    }
+    if (search == 0) {
+      return system_fn(name, file, flags);
+    }
+
+    // Already here. This takes the reference LoadLibrary would have.
+    if ((flags & kNoCodeFlags) == 0) {
+      HMODULE present = nullptr;
+      if (::GetModuleHandleExW(0, name, &present) && present) {
+        return present;
+      }
+    }
+    if (IsRedirectedByManifest(name)) {
+      return system_fn(name, file, flags);
+    }
+
+    wchar_t directory[MAX_PATH] = {};
+    if ((search & (kSearchApplicationDir | kSearchDefaultDirs)) != 0) {
+      // The program's own path, cut back to its directory.
+      DWORD length = ::GetModuleFileNameW(nullptr, directory, MAX_PATH);
+      if (length >= MAX_PATH) {
+        length = 0; // Truncated, and so not a path to anything.
+      }
+      while (length != 0 && !IsSeparator(directory[length - 1])) {
+        --length;
+      }
+      if (length > 1) {
+        const HMODULE loaded =
+            LoadFromDirectory(system_fn, directory, length - 1, name, file, flags);
+        if (loaded || !IsNotFound(::GetLastError())) {
+          return loaded;
+        }
+      }
+    }
+    if ((search & (kSearchSystem32 | kSearchDefaultDirs)) != 0) {
+      const UINT length = ::GetSystemDirectoryW(directory, MAX_PATH);
+      if (length != 0 && length < MAX_PATH) {
+        const HMODULE loaded = LoadFromDirectory(system_fn, directory, length, name, file, flags);
+        if (loaded || !IsNotFound(::GetLastError())) {
+          return loaded;
+        }
+      }
+    }
+    ::SetLastError(ERROR_MOD_NOT_FOUND);
+    return nullptr;
   }
 
 } // namespace
@@ -84,57 +240,66 @@ extern "C" {
 HMODULE WINAPI ww_LoadLibraryExW(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags) {
   // Unlike every other shim, the system always has this function, and it is
   // always asked first.
-  const auto system_fn = WW_TRYFUNC(::winwrap::Module::hKernel32, LoadLibraryExW);
+  const LoadFn system_fn = WW_TRYFUNC(::winwrap::Module::hKernel32, LoadLibraryExW);
   if (!system_fn) {
     ::SetLastError(ERROR_PROC_NOT_FOUND);
     return nullptr;
   }
-  const HMODULE loaded = system_fn(lpLibFileName, hFile, dwFlags);
+  HMODULE loaded = system_fn(lpLibFileName, hFile, dwFlags);
   if (loaded) {
     return loaded;
   }
 
-  // The one failure that means "I do not know that flag", and only if there
-  // was a flag it might not have known. Anything else is the caller's answer,
-  // with the last error as the system left it.
+  // The one failure that can mean "I do not know that flag", and only if
+  // there was a flag it might not have known. Anything else is the caller's
+  // answer, with the last error as the system left it.
   if (::GetLastError() != ERROR_INVALID_PARAMETER || !lpLibFileName ||
-      (dwFlags & (kAsFileFlags | kSearchFlags)) == 0 || (dwFlags & kRequireSignedTarget) != 0) {
+      (dwFlags & (kAsFileFlags | kWin8SearchFlags | kWin10Flags)) == 0 ||
+      (dwFlags & kRequireSignedTarget) != 0) {
     return nullptr;
   }
 
-  DWORD flags = dwFlags & ~(kAsFileFlags | kSearchFlags);
-  if (dwFlags & kAsFileFlags) {
-    flags |= kAsDatafile;
+  // 1. Without the Windows 10 flags. The no-forwarder one is still a request
+  //    for the system directory, and stays one.
+  DWORD flags = dwFlags;
+  if ((flags & kWin10Flags) != 0) {
+    if ((flags & kSearchSystem32NoFwd) != 0) {
+      flags |= kSearchSystem32;
+    }
+    flags &= ~kWin10Flags;
+    loaded = system_fn(lpLibFileName, hFile, flags);
+    if (loaded || ::GetLastError() != ERROR_INVALID_PARAMETER ||
+        (flags & (kAsFileFlags | kWin8SearchFlags)) == 0) {
+      return loaded;
+    }
   }
 
-  const bool bare = IsBareName(lpLibFileName);
+  // 2. A Windows that has the search flags has every flag still in play, so
+  //    its refusal stands. The lookup keeps the last error as it was.
+  if (WW_TRYFUNC_AS(void*, ::winwrap::Module::hKernel32, "AddDllDirectory")) {
+    return nullptr;
+  }
 
-  // Asked for the system directory and nowhere that comes before it: by full
-  // path. The other search flags that can accompany this one all put some
-  // directory ahead of the system's, and then the standard search, which
-  // does the same, is the nearer match.
-  const bool system_only =
-      (dwFlags & (kSearchSystem32 | kSearchSystem32NoFwd)) != 0 &&
-      (dwFlags & (kSearchDllLoadDir | kSearchApplicationDir | kSearchDefaultDirs)) == 0;
-  if (bare && system_only) {
-    wchar_t path[MAX_PATH]   = {};
-    const UINT length        = ::GetSystemDirectoryW(path, MAX_PATH);
-    const size_t name_length = wcslen(lpLibFileName);
-    if (length == 0 || length + 1 + name_length >= MAX_PATH) {
-      ::SetLastError(ERROR_MOD_NOT_FOUND);
+  // 3. The search flags by hand. First what a Windows that knows them would
+  //    have refused, so that this one refuses it too.
+  const DWORD search = flags & kWin8SearchFlags;
+  flags &= ~kWin8SearchFlags;
+  if (search != 0) {
+    if ((flags & kAlteredSearchPath) != 0 ||
+        ((search & kSearchDllLoadDir) != 0 && !IsFullPath(lpLibFileName))) {
+      ::SetLastError(ERROR_INVALID_PARAMETER);
       return nullptr;
     }
-    path[length] = L'\\';
-    // Terminator included; the bound above has left room for it.
-    memcpy(path + length + 1, lpLibFileName, (name_length + 1) * sizeof(wchar_t));
-    return system_fn(path, hFile, flags);
+    loaded = LoadWithoutSearchFlags(system_fn, lpLibFileName, hFile, flags, search);
+    if (loaded || ::GetLastError() != ERROR_INVALID_PARAMETER || (flags & kAsFileFlags) == 0) {
+      return loaded;
+    }
   }
 
-  // A full path whose own directory is to be searched for what it depends on.
-  if (!bare && (dwFlags & kSearchDllLoadDir) != 0 && (flags & kAsDatafile) == 0) {
-    flags |= kAlteredSearchPath;
-  }
-  return system_fn(lpLibFileName, hFile, flags);
+  // 4. Refused with the search flags gone, or there were none: it is the "as
+  //    a file" flags this Windows does not know.
+  flags = (flags & ~kAsFileFlags) | kAsDatafile;
+  return LoadWithoutSearchFlags(system_fn, lpLibFileName, hFile, flags, search);
 }
 
 } // extern "C"

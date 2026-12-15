@@ -4442,6 +4442,155 @@ namespace {
         ::FreeLibrary(module);
       }
     }
+
+    // What this Windows says to each flag when asked directly, so that the
+    // output shows which of the checks here were answered by the system and
+    // which by winwrap. Printed, not judged: it differs by Windows, and that
+    // is the point. kernel32's own function, found by address, which no
+    // redirect touches.
+    using LoadFn           = HMODULE(WINAPI*)(LPCWSTR, HANDLE, DWORD);
+    const auto system_load = reinterpret_cast<LoadFn>(reinterpret_cast<void*>(
+        ::GetProcAddress(::GetModuleHandleW(L"kernel32.dll"), "LoadLibraryExW")));
+    if (system_load) {
+      const struct {
+        const wchar_t* what;
+        const wchar_t* name;
+        DWORD flags;
+      } kAsked[] = {
+          {L"LOAD_LIBRARY_SEARCH_SYSTEM32", kName, LOAD_LIBRARY_SEARCH_SYSTEM32},
+          {L"LOAD_LIBRARY_SEARCH_DEFAULT_DIRS", kName, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS},
+          {L"LOAD_LIBRARY_SAFE_CURRENT_DIRS", kName, 0x00002000},
+          {L"LOAD_LIBRARY_SEARCH_SYSTEM32_NO_FORWARDER", kName, 0x00004000},
+          {L"LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE", full_path.c_str(),
+           LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE},
+          {L"LOAD_LIBRARY_AS_IMAGE_RESOURCE", full_path.c_str(), LOAD_LIBRARY_AS_IMAGE_RESOURCE},
+      };
+      for (const auto& asked : kAsked) {
+        ::SetLastError(0);
+        const HMODULE module = system_load(asked.name, nullptr, asked.flags);
+        const DWORD error    = ::GetLastError();
+        std::wcout << L"    the system itself, " << asked.what << L": ";
+        if (module) {
+          std::wcout << L"accepted" << std::endl;
+          ::FreeLibrary(module);
+        } else {
+          std::wcout << L"refused, error " << error << std::endl;
+        }
+      }
+    }
+    std::wcout << L"    AddDllDirectory is "
+               << (SystemHas(L"kernel32.dll", "AddDllDirectory") ? L"present" : L"absent")
+               << std::endl;
+
+    // The Windows 10 flags, each with one from Windows 8. Windows 8 refuses
+    // the first and accepts the second, and the load has to succeed there
+    // without the second being given up.
+    for (const DWORD flag : {DWORD{0x00002000}, DWORD{0x00004000}}) {
+      const HMODULE module = ::LoadLibraryExW(kName, nullptr, flag | LOAD_LIBRARY_SEARCH_SYSTEM32);
+      CHECK(module != nullptr, L"flag " << Hex(flag) << L" with LOAD_LIBRARY_SEARCH_SYSTEM32 "
+                                        << L"failed with " << ::GetLastError());
+      if (module) {
+        ::FreeLibrary(module);
+      }
+    }
+
+    // Two ways of using the flags that a Windows which has them refuses. They
+    // have to be refused everywhere, and with that error: retried without
+    // the flags they would load, by the standard search, what was asked for
+    // precisely so as not to be searched for.
+    const struct {
+      const wchar_t* what;
+      const wchar_t* name;
+      DWORD flags;
+    } kRefused[] = {
+        {L"LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR with a bare name", kName,
+         LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR},
+        {L"LOAD_WITH_ALTERED_SEARCH_PATH with a search flag", full_path.c_str(),
+         LOAD_WITH_ALTERED_SEARCH_PATH | LOAD_LIBRARY_SEARCH_SYSTEM32},
+    };
+    for (const auto& test : kRefused) {
+      ::SetLastError(0);
+      const HMODULE module = ::LoadLibraryExW(test.name, nullptr, test.flags);
+      const DWORD error    = ::GetLastError();
+      CHECK(module == nullptr && error == ERROR_INVALID_PARAMETER,
+            test.what << L" gave " << module << L" and error " << error);
+      if (module) {
+        ::FreeLibrary(module);
+      }
+    }
+
+    // A DLL the manifest redirects. Asked for from the system directory, it
+    // is still the one the manifest names: the same module a plain load
+    // gives, and not a second comctl32 of another version beside it.
+    {
+      const HMODULE plain = ::LoadLibraryW(L"comctl32.dll");
+      const HMODULE system =
+          ::LoadLibraryExW(L"comctl32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+      CHECK(plain != nullptr && system == plain,
+            L"comctl32 from the system directory is " << system << L", a plain load " << plain);
+      if (system) {
+        ::FreeLibrary(system);
+      }
+      if (plain) {
+        ::FreeLibrary(plain);
+      }
+    }
+
+    // The current directory, which the search flags exist to leave out. A
+    // DLL is put in a directory of its own under a name nothing else has,
+    // and that directory made the current one.
+    wchar_t temp[MAX_PATH]    = {};
+    const DWORD temp_length   = ::GetTempPathW(MAX_PATH, temp);
+    wchar_t old_dir[MAX_PATH] = {};
+    const DWORD old_length    = ::GetCurrentDirectoryW(MAX_PATH, old_dir);
+    if (temp_length == 0 || temp_length >= MAX_PATH || old_length == 0 || old_length >= MAX_PATH) {
+      std::wcout << L"    no temporary or current directory; the planted DLL is not tried"
+                 << std::endl;
+      return;
+    }
+    const wchar_t* const kPlanted = L"winwrap-planted-library.dll";
+    const std::wstring plant_dir  = std::wstring(temp, temp_length) + L"winwrap-test-" +
+                                    std::to_wstring(::GetCurrentProcessId());
+    const std::wstring planted    = plant_dir + L"\\" + kPlanted;
+    ::CreateDirectoryW(plant_dir.c_str(), nullptr);
+    if (!::CopyFileW(full_path.c_str(), planted.c_str(), FALSE) ||
+        !::SetCurrentDirectoryW(plant_dir.c_str())) {
+      std::wcout << L"    could not plant a DLL in \"" << Printable(plant_dir.c_str())
+                 << L"\" (error " << ::GetLastError() << L"); not tried" << std::endl;
+    } else {
+      const struct {
+        const wchar_t* what;
+        DWORD flags;
+      } kSearches[] = {
+          {L"LOAD_LIBRARY_SEARCH_SYSTEM32", LOAD_LIBRARY_SEARCH_SYSTEM32},
+          {L"LOAD_LIBRARY_SEARCH_APPLICATION_DIR", LOAD_LIBRARY_SEARCH_APPLICATION_DIR},
+          {L"LOAD_LIBRARY_SEARCH_DEFAULT_DIRS", LOAD_LIBRARY_SEARCH_DEFAULT_DIRS},
+          {L"LOAD_LIBRARY_SEARCH_USER_DIRS", LOAD_LIBRARY_SEARCH_USER_DIRS},
+      };
+      for (const auto& test : kSearches) {
+        ::SetLastError(0);
+        const HMODULE module = ::LoadLibraryExW(kPlanted, nullptr, test.flags);
+        const DWORD error    = ::GetLastError();
+        CHECK(module == nullptr && error == ERROR_MOD_NOT_FOUND,
+              test.what << L" found a DLL in the current directory: " << module << L", error "
+                        << error);
+        if (module) {
+          ::FreeLibrary(module);
+        }
+      }
+      // That it was there to be found, by the search the flags replace.
+      // Printed only: a machine can be configured to leave the current
+      // directory out of that search as well.
+      const HMODULE plain = ::LoadLibraryW(kPlanted);
+      std::wcout << L"    a plain load " << (plain ? L"finds" : L"does not find")
+                 << L" the planted DLL" << std::endl;
+      if (plain) {
+        ::FreeLibrary(plain);
+      }
+    }
+    ::SetCurrentDirectoryW(old_dir);
+    ::DeleteFileW(planted.c_str());
+    ::RemoveDirectoryW(plant_dir.c_str());
   }
 
   void TestDwm() {

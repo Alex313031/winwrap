@@ -16,9 +16,9 @@ config("winwrap_public_config") {
   # would only offer names nobody should be calling.
   #
   # Narrowing this is a breaking change for anyone who was including
-  # winwrap_base.h, and that is deliberate. A winwrap_base.h that cannot be found from
-  # outside means the boundary is working, not that the include path is
-  # wrong.
+  # winwrap_base.h, and that is deliberate. A winwrap_base.h that cannot be
+  # found from outside means the boundary is working, not that the include path
+  # is wrong.
   include_dirs = [ "src/public" ]
 
   # Universal define so consumers know they are including winwrap.
