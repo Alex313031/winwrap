@@ -4506,28 +4506,36 @@ namespace {
       }
     }
 
-    // Two ways of using the flags that a Windows which has them refuses. They
-    // have to be refused everywhere, and with that error: retried without
-    // the flags they would load, by the standard search, what was asked for
+    // A way of using the flags that a Windows which has them refuses. It has
+    // to be refused everywhere, and with that error: retried without the
+    // flag it would load, by the standard search, what was asked for
     // precisely so as not to be searched for.
-    const struct {
-      const wchar_t* what;
-      const wchar_t* name;
-      DWORD flags;
-    } kRefused[] = {
-        {L"LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR with a bare name", kName,
-         LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR},
-        {L"LOAD_WITH_ALTERED_SEARCH_PATH with a search flag", full_path.c_str(),
-         LOAD_WITH_ALTERED_SEARCH_PATH | LOAD_LIBRARY_SEARCH_SYSTEM32},
-    };
-    for (const auto& test : kRefused) {
+    {
       ::SetLastError(0);
-      const HMODULE module = ::LoadLibraryExW(test.name, nullptr, test.flags);
+      const HMODULE module = ::LoadLibraryExW(kName, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR);
       const DWORD error    = ::GetLastError();
       CHECK(module == nullptr && error == ERROR_INVALID_PARAMETER,
-            test.what << L" gave " << module << L" and error " << error);
+            L"LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR with a bare name gave " << module << L" and error "
+                                                                       << error);
       if (module) {
         ::FreeLibrary(module);
+      }
+    }
+
+    // LOAD_WITH_ALTERED_SEARCH_PATH with a search flag. The documentation
+    // calls it a misuse, and Windows 10 was seen to load a full path given
+    // that way all the same, so the answer is reported and not judged.
+    {
+      ::SetLastError(0);
+      const HMODULE module = ::LoadLibraryExW(
+          full_path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH | LOAD_LIBRARY_SEARCH_SYSTEM32);
+      const DWORD error = ::GetLastError();
+      std::wcout << L"    LOAD_WITH_ALTERED_SEARCH_PATH with a search flag: ";
+      if (module) {
+        std::wcout << L"loaded" << std::endl;
+        ::FreeLibrary(module);
+      } else {
+        std::wcout << L"refused, error " << error << std::endl;
       }
     }
 

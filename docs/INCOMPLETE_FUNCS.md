@@ -514,9 +514,11 @@ standard search, which is wider than what was asked for: it includes the
 current directory and `PATH`. That part cannot be narrowed from outside the
 loader.
 
-Two misuses are refused with `ERROR_INVALID_PARAMETER`, as a Windows with the
-flags refuses them: `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR` without a full path,
-and `LOAD_WITH_ALTERED_SEARCH_PATH` together with a search flag.
+`LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR` without a full path is refused with
+`ERROR_INVALID_PARAMETER`, as a Windows with the flags refuses it.
+`LOAD_WITH_ALTERED_SEARCH_PATH` together with a search flag is not refused,
+although the documentation calls it a misuse: a current Windows accepts it
+for a full path, so the search flags come off and the load goes ahead.
 
 `LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE` and `LOAD_LIBRARY_AS_IMAGE_RESOURCE`
 are kept where the system knows them, which is Vista and 7 without the

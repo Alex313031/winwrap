@@ -35,10 +35,13 @@
 //
 // === What the search flags become ===
 //
-// The same two misuses a current Windows refuses are refused here, with the
-// same error, so that a program meets them on the machine it is written on
-// and not only on an old one: LOAD_WITH_ALTERED_SEARCH_PATH together with a
-// search flag, and LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR without a full path.
+// The misuse a current Windows refuses is refused here, with the same error,
+// so that a program meets it on the machine it is written on and not only on
+// an old one: LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR without a full path.
+//
+// LOAD_WITH_ALTERED_SEARCH_PATH together with a search flag is documented as
+// a misuse too, but a current Windows was seen to accept it for a full path,
+// so it is not refused here: the search flags come off and the other stays.
 //
 // A name with a path in it is loaded as named. The flags then only say where
 // its dependencies are looked for, and LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR with
@@ -285,8 +288,7 @@ HMODULE WINAPI ww_LoadLibraryExW(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFl
   const DWORD search = flags & kWin8SearchFlags;
   flags &= ~kWin8SearchFlags;
   if (search != 0) {
-    if ((flags & kAlteredSearchPath) != 0 ||
-        ((search & kSearchDllLoadDir) != 0 && !IsFullPath(lpLibFileName))) {
+    if ((search & kSearchDllLoadDir) != 0 && !IsFullPath(lpLibFileName)) {
       ::SetLastError(ERROR_INVALID_PARAMETER);
       return nullptr;
     }
