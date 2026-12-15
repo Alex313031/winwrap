@@ -5182,6 +5182,17 @@ int wmain(int argc, WCHAR* argv[]) {
   // The cost is that redirected output is UTF-16 rather than bytes.
   ::_setmode(::_fileno(stdout), _O_U16TEXT);
 
+#if defined(__MINGW32__) && !defined(_UCRT)
+  // msvcrt.dll, from Vista, which is the first to know _O_U16TEXT. Its stdout
+  // has no buffer when it is a console, and std::wcout writes one putwc at a
+  // time, which that runtime turns into two writes of one byte each. A
+  // write of an odd number of bytes is not valid in this mode, and the
+  // program stopped there with the first letter on the screen. With a
+  // buffer the bytes leave together at each std::endl, as wprintf's do.
+  // The size is even, so a full buffer never splits a character either.
+  ::setvbuf(stdout, nullptr, _IOFBF, 4096);
+#endif
+
   std::wcout << L"Winwrap Stress Tests" << std::endl;
   std::wcout << L"Built against winwrap v" << kWinWrapVer << std::endl;
 
