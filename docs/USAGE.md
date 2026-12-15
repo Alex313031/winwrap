@@ -204,14 +204,15 @@ caller already handles. A new one needs:
    where `<bytes>` is the x86 `__stdcall` argument size;
 4. an export line in `src/base/dll/winwrap.def`;
 5. `python3 tools/gen_forwarders.py`, which regenerates the MASM tables --
-   slots and plain names both -- and the MinGW `.def` from those;
+   slots and plain names both -- and the MinGW `.def` files from those;
 6. a unit test in `test/winwrap_unittest.cc` — every shim has one;
 7. a row in `FUNCTION_LIST.md`, and an entry in `INCOMPLETE_FUNCS.md` if it
    does less than the real function.
 
 A function of `msvcrt.dll` rather than of Win32 goes in `src/msvcrt` and takes
 a `WINWRAP_REDIRECT_CRT(<name>)` line, with no byte count because it is
-`__cdecl`. Steps 4 and 5 do not apply to it, and the header of
+`__cdecl`. Step 4 does not apply to it: the generator puts its export in the
+MinGW `.def` files, the only builds that have it. The header of
 `src/msvcrt/crt_secure.h` says which builds compile it.
 
 Pull requests for new functions are welcome. Say which program needed it and

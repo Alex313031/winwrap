@@ -247,24 +247,20 @@ def check(path, covered, min_os, show_all, covered_crt=frozenset()):
                 for name in lost:
                     print('           %s' % name)
 
-    # 1b. The same for msvcrt.dll's own functions. The shared form does not
-    # supply these, so a program linked to winwrap.dll is not held to them.
-    uses_shared = 'winwrap.dll' in static or 'winwrap.dll' in delayed
+    # 1b. The same for msvcrt.dll's own functions, in either form: a MinGW
+    # build of winwrap.dll exports them as the static library redirects them.
     lost = sorted(static.get(CRT_DLL, set()) & covered_crt)
-    if lost and not uses_shared:
+    if lost:
         problems += len(lost)
         print('  FAIL   %s supplies %d function(s) winwrap covers:'
               % (CRT_DLL, len(lost)))
         for name in lost:
             print('           %s' % name)
-    elif lost:
-        print('  note   %s supplies %d function(s) that only the static form '
-              'of winwrap covers: %s' % (CRT_DLL, len(lost), ', '.join(lost)))
 
     # 2. The shared form, where those names should come from winwrap.dll.
     from_winwrap = sorted(
         (static.get('winwrap.dll', set()) | delayed.get('winwrap.dll', set()))
-        & covered)
+        & (covered | covered_crt))
     if from_winwrap:
         print('  ok     winwrap.dll supplies %d: %s'
               % (len(from_winwrap), ', '.join(from_winwrap)))

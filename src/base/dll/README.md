@@ -7,10 +7,11 @@ static library uses none of it.
 |---|---|
 | `winwrap.def` | The export table. Written by hand. |
 | `winwrap_gnu_x86.def` | The same table for the 32-bit MinGW build. Generated. |
+| `winwrap_gnu_x64.def` | The same table for the 64-bit MinGW build. Generated. |
 | `winwrap_dll.cc` | `DllMain` and `DllGetVersion`. |
 | `winwrap.rc` | The version resource. |
 
-The rest of this file is about the two `.def` files.
+The rest of this file is about the `.def` files.
 
 ## What the export table does
 
@@ -42,8 +43,11 @@ for a Win32 one, so there is nothing to alias:
 The table is sorted by exported name, which is why those six sit among the
 aliases.
 
-The `msvcrt.dll` functions winwrap also redirects (`src/msvcrt`) are not
-exported. They exist in the static form only.
+The `msvcrt.dll` functions winwrap also redirects (`src/msvcrt`) are
+exported the same way, `strcpy_s = ww_strcpy_s`, but only from a MinGW build
+of the DLL, since no other build compiles them. They are therefore not in
+`winwrap.def`. The generator adds them to both `winwrap_gnu_*.def` files from
+the `WINWRAP_REDIRECT_CRT` lines in `src/base/static_redirects.cc`.
 
 ## Adding a function
 
@@ -54,11 +58,11 @@ Add one line to `winwrap.def`, in its sorted place:
 ```
 
 Then run `python3 tools/gen_forwarders.py`, which rewrites
-`winwrap_gnu_x86.def` to match. A function of winwrap's own, without an
+the two `winwrap_gnu_*.def` files to match. A function of winwrap's own, without an
 alias, also needs an entry in `OWN_EXPORTS` in that script, giving its
 argument size; the script stops and says so if it is missing.
 
-## Why there are two files
+## Why there are three files
 
 `winwrap.def` names every function without decoration, and for most builds
 that is enough:
@@ -67,8 +71,8 @@ that is enough:
 |---|---|---|
 | `Makefile`, `winwrap.vcxproj` (`link.exe`) | `winwrap.def` | See below. |
 | `src/BUILD.gn` (`lld-link`) | `winwrap.def` | See below. |
-| `GNUmakefile`, x64 | `winwrap.def` | x64 has one calling convention and no decoration. |
-| `GNUmakefile`, x86 | `winwrap_gnu_x86.def` | GNU ld needs the decoration written out. |
+| `GNUmakefile`, x64 | `winwrap_gnu_x64.def` | `winwrap.def` and the `msvcrt.dll` functions. x64 has one calling convention and no decoration. |
+| `GNUmakefile`, x86 | `winwrap_gnu_x86.def` | The same, and GNU ld needs the decoration written out. |
 
 On 32-bit x86 a `__stdcall` function's real symbol is decorated:
 `ww_GetTickCount64` is `_ww_GetTickCount64@0`, the number being the size of
@@ -109,6 +113,6 @@ The byte counts come from the `WINWRAP_REDIRECT(Name, bytes)` lines in
 is why `GetRealNTVersion`, `GetWinWrapVersion` and `IsRunningOnWine` appear
 bare in both files.
 
-`winwrap_gnu_x86.def` is checked in, so the build needs no Python.
-`python3 tools/gen_forwarders.py --check` fails if it no longer matches
+Both generated files are checked in, so the build needs no Python.
+`python3 tools/gen_forwarders.py --check` fails if either no longer matches
 `winwrap.def`, and the CI workflows run that.

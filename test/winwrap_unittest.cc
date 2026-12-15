@@ -4651,8 +4651,9 @@ namespace {
     std::wcout << L"  msvcrt.dll secure string functions" << std::endl;
     // --- The names a program writes, on arguments that are in order --------
     //
-    // These go through the import slots, so to msvcrt.dll's own functions
-    // where it has them. Nothing here is an error case: the real functions
+    // These go through the import slots, which the static library fills
+    // itself and winwrap.dll fills by exporting the names, so to msvcrt.dll's
+    // own functions where it has them. Nothing here is an error case: the real functions
     // end the program over one.
     {
       wchar_t wide[8] = L"#######";

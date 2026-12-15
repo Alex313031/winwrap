@@ -150,8 +150,8 @@ python3 tools/gen_forwarders.py           # rewrite the generated files
 python3 tools/gen_forwarders.py --check   # write nothing; fail if any is stale
 ```
 
-The generator writes these four files and `src/base/dll/winwrap_gnu_x86.def`.
-All five are checked in, so no build needs Python. `--check` is what the CI
+The generator writes these four files and the two `src/base/dll/winwrap_gnu_*.def`.
+All six are checked in, so no build needs Python. `--check` is what the CI
 workflows and `make check-forwarders` run, so a redirect added to
 `static_redirects.cc` without regenerating fails there.
 

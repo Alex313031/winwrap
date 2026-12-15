@@ -50,8 +50,8 @@ jobs:
       # Guards a generated, checked-in file. Cheap, and the only thing that
       # would catch a WINWRAP_REDIRECT added to static_redirects.cc without
       # regenerating the .asm -- which fails as a missing __imp_ slot much
-      # later, in somebody else's link. One of the generated files,
-      # src/base/dll/winwrap_gnu_x86.def, is this build's own input.
+      # later, in somebody else's link. Two of the generated files,
+      # the src/base/dll/winwrap_gnu_*.def pair, are this build's own input.
       - name: Check generated forwarders are current
         run: python3 tools/gen_forwarders.py --check
 
@@ -143,9 +143,10 @@ jobs:
       #                functions a program may call by name.
       #   winwrap.def  the DLL forms only: the export table that DLL was linked
       #                from, for making an import library. Always under this
-      #                name, though the x86 one is winwrap_gnu_x86.def in the
-      #                source tree: that is the file GNU ld and dlltool need
-      #                for 32-bit, and src/base/dll/README.md says why.
+      #                name, though in the source tree they are
+      #                winwrap_gnu_x86.def and winwrap_gnu_x64.def: the MinGW
+      #                forms of the table, and src/base/dll/README.md says
+      #                what is different about them.
       - name: Add LICENSE, Header and .def
         run: |
           for arch in x86 x64; do
@@ -154,7 +155,7 @@ jobs:
             done
           done
           cp src/base/dll/winwrap_gnu_x86.def out/x86/dll/winwrap.def
-          cp src/base/dll/winwrap.def         out/x64/dll/winwrap.def
+          cp src/base/dll/winwrap_gnu_x64.def out/x64/dll/winwrap.def
           ls -l out/x86/static out/x86/dll
 
       # Not the artifact of this workflow: only how the binaries reach the job

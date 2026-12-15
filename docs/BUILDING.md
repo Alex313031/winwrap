@@ -240,8 +240,10 @@ Two things differ from the MSVC build, both handled for you:
 - It compiles `src/base/static_redirects.cc` and `src/base/plain_names.cc` and never
   uses the generated `.asm`. GCC supports the asm labels and file-scope
   assembly those files need; MSVC does not.
-- The 32-bit DLL is linked from `src/base/dll/winwrap_gnu_x86.def`, a generated copy of
-  `winwrap.def` with the `@bytes` suffixes GNU ld needs written out.
+- The DLL is linked from `src/base/dll/winwrap_gnu_x86.def` or
+  `winwrap_gnu_x64.def`, generated copies of `winwrap.def` with the
+  `msvcrt.dll` functions added, and for x86 with the `@bytes` suffixes GNU ld
+  needs written out.
   `tools/gen_forwarders.py` produces it and `check-forwarders` verifies it.
 
 ### Using Chromium/Electron's GN system

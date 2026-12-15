@@ -6,11 +6,14 @@
 ; src/base/dll/winwrap.def. Do not edit. Change those and re-run the generator.
 ;
 ; winwrap.def for the 32-bit MinGW build, with every __stdcall name carrying
-; its @bytes suffix, which GNU ld needs written out. Only GNUmakefile uses it,
-; and only for x86. README.md in this directory says why and how.
+; its @bytes suffix, which GNU ld needs written out, and with the msvcrt.dll
+; functions of src/msvcrt added, which only a MinGW build has. Those are
+; __cdecl and carry no suffix. Only GNUmakefile uses this file, and only for
+; x86. README.md in this directory says why and how.
 
 LIBRARY winwrap.dll
 EXPORTS
+    _wsplitpath_s = ww__wsplitpath_s
     AcquireSRWLockExclusive@4 = ww_AcquireSRWLockExclusive@4
     AcquireSRWLockShared@4 = ww_AcquireSRWLockShared@4
     BeginBufferedAnimation@32 = ww_BeginBufferedAnimation@32
@@ -102,15 +105,25 @@ EXPORTS
     SHGetKnownFolderPath@16 = ww_SHGetKnownFolderPath@16
     SleepConditionVariableCS@12 = ww_SleepConditionVariableCS@12
     SleepConditionVariableSRW@16 = ww_SleepConditionVariableSRW@16
+    strcat_s = ww_strcat_s
+    strcpy_s = ww_strcpy_s
+    strncat_s = ww_strncat_s
+    strncpy_s = ww_strncpy_s
+    swprintf_s = ww_swprintf_s
     SymGetSearchPathW@12 = ww_SymGetSearchPathW@12
     SymSetSearchPathW@8 = ww_SymSetSearchPathW@8
     TaskDialogIndirect@16 = ww_TaskDialogIndirect@16
     TryAcquireSRWLockExclusive@4 = ww_TryAcquireSRWLockExclusive@4
     TryAcquireSRWLockShared@4 = ww_TryAcquireSRWLockShared@4
     UnregisterApplicationRestart@0 = ww_UnregisterApplicationRestart@0
+    vswprintf_s = ww_vswprintf_s
     WaitForThreadpoolTimerCallbacks@8 = ww_WaitForThreadpoolTimerCallbacks@8
     WaitForThreadpoolWaitCallbacks@8 = ww_WaitForThreadpoolWaitCallbacks@8
     WakeAllConditionVariable@4 = ww_WakeAllConditionVariable@4
     WakeConditionVariable@4 = ww_WakeConditionVariable@4
+    wcscat_s = ww_wcscat_s
+    wcscpy_s = ww_wcscpy_s
+    wcsncat_s = ww_wcsncat_s
+    wcsncpy_s = ww_wcsncpy_s
     winwrap_RegGetValueFallbackW@28
     winwrap_TaskDialogIndirectFallback@16

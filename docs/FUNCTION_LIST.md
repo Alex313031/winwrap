@@ -135,9 +135,9 @@ MSVC's runtime is its own, and MinGW's UCRT flavour uses `ucrtbase.dll`. So
 they are compiled only in that build, by `GNUmakefile`, and the MSVC and GN
 builds leave `src/msvcrt/crt_secure.cc` out.
 
-They are redirected in the static form, and inside `winwrap.dll` for its own
-use. `winwrap.dll` does not export them, so a program using the shared form
-still takes them from `msvcrt.dll`.
+They are redirected in the static form, and a `winwrap.dll` built by
+`GNUmakefile` exports them, so a program using either form gets them. A
+`winwrap.dll` from one of the other builds has none of them.
 
 | Function | Native since | Notes |
 |---|---|---|

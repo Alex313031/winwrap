@@ -242,13 +242,15 @@ TESTCXXFLAGS := -std=c++17 -Wall -Wextra $(FORMDEF) -DWINWRAP_TEST \
 # wsprintfW, ole32 for CoTaskMemFree, shell32 for SHGetFolderPathW.
 TESTLIBS := -ladvapi32 -luser32 -lole32 -lshell32
 
-# The export table. x64 has no name decoration and takes winwrap.def as it
-# stands, letting the linker write the import library. x86 needs the generated
-# file with the @bytes suffixes; --kill-at then exports the plain names, and
-# the import library is built separately by dlltool, which keeps the suffix on
-# the symbols a call site references. See the header of that file.
+# The export table. Both are generated from winwrap.def, which is the MSVC
+# builds' table, with the msvcrt.dll functions of src/msvcrt added: only this
+# build has those. x64 has no name decoration and lets the linker write the
+# import library. x86 needs the @bytes suffixes written out; --kill-at then
+# exports the plain names, and the import library is built separately by
+# dlltool, which keeps the suffix on the symbols a call site references. See
+# the header of that file.
 ifeq ($(ARCH),x64)
-DEFFILE  := src/base/dll/winwrap.def
+DEFFILE  := src/base/dll/winwrap_gnu_x64.def
 DLLFLAGS := -Wl,--out-implib,$(IMPLIB)
 else
 DEFFILE  := src/base/dll/winwrap_gnu_x86.def
@@ -358,8 +360,8 @@ $(OBJDIR)/winwrap_res.o: src/base/dll/winwrap.rc src/base/winwrap_version.h
 	$(WINDRES) $(FORMDEF) -DUSING_WINWRAP -Isrc -Isrc/base -O coff -o $@ src/base/dll/winwrap.rc
 
 # The generated files are checked in, so this build needs no Python. This
-# target only verifies they agree with their sources. One of them,
-# src/base/dll/winwrap_gnu_x86.def, is this build's own input.
+# target only verifies they agree with their sources. Two of them, the
+# src/base/dll/winwrap_gnu_*.def pair, are this build's own input.
 check-forwarders:
 	$(PYTHON) tools/gen_forwarders.py --check
 
