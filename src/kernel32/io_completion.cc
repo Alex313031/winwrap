@@ -192,13 +192,23 @@ BOOL WINAPI ww_GetQueuedCompletionStatusEx(HANDLE CompletionPort,
 // libuv's UDP path treats exactly that code as "this handle does not support
 // the optimisation" and carries on without it (deps/uv/src/win/udp.c). Its TCP
 // path has no such tolerance and still needs a patch of its own.
+//
+// Having the export is not the same as having the function. The 32-bit
+// kernel32 of Server 2003 x64 exports it and fails every call with
+// ERROR_INVALID_FUNCTION, since the kernel under it has no such switch
+// either. So that answer from the system is treated as the export being
+// absent, and the harmless flag is still reported as taken.
 BOOL WINAPI ww_SetFileCompletionNotificationModes(HANDLE FileHandle, UCHAR Flags) {
-  // Hand straight over where Windows has this itself.
+  // Hand over where Windows has this itself.
   if (const auto system_fn =
           WW_TRYFUNC(::winwrap::Module::hKernel32, SetFileCompletionNotificationModes)) {
-    return system_fn(FileHandle, Flags);
+    if (system_fn(FileHandle, Flags)) {
+      return TRUE;
+    }
+    if (::GetLastError() != ERROR_INVALID_FUNCTION) {
+      return FALSE;
+    }
   }
-  UNREFERENCED_PARAMETER(FileHandle);
 
   if ((Flags & ~FILE_SKIP_SET_EVENT_ON_HANDLE) == 0) {
     return TRUE;

@@ -63,7 +63,7 @@ functions together, which therefore only defer from Windows 7 (Vista has no
 | `CancelIoEx` | kernel32 | Vista | Best effort via `CancelIo`: same-thread only, and cannot target one request |
 | `CancelSynchronousIo` | kernel32 | Vista | Always fails with `ERROR_NOT_FOUND`; cross-thread by definition, impossible on XP |
 | `GetQueuedCompletionStatusEx` | kernel32 | Vista | `GetQueuedCompletionStatus` in a loop; `fAlertable` ignored, no alertable form exists |
-| `SetFileCompletionNotificationModes` | kernel32 | Vista | Always fails with `ERROR_INVALID_FUNCTION`; no XP equivalent. See the libuv note below |
+| `SetFileCompletionNotificationModes` | kernel32 | Vista | `FILE_SKIP_SET_EVENT_ON_HANDLE` alone is accepted and does nothing; anything else fails with `ERROR_INVALID_FUNCTION`. No XP equivalent. See the libuv note below |
 | `GetTickCount64` | kernel32 | Vista | Built on the 32-bit counter plus a wrap extension |
 | `GetSystemTimePreciseAsFileTime` | kernel32 | 8 | `GetSystemTimeAsFileTime`: the same clock at tick resolution, there being no interpolated one before Windows 8. Live on 7 as well as Vista and XP |
 | `QueryFullProcessImageNameW` | kernel32 | Vista | psapi's `GetProcessImageFileNameW`, with the device translated to its drive letter unless `PROCESS_NAME_NATIVE` asks for it as is. Needs `PROCESS_QUERY_INFORMATION` -- see INCOMPLETE_FUNCS.md |

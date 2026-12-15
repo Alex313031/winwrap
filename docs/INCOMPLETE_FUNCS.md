@@ -767,7 +767,7 @@ about.
 | Function | What it does instead |
 |---|---|
 | `SetProcessDPIAware` | Returns `TRUE`. XP has no DPI virtualisation to opt out of, so the process is already in the state the call asks for. |
-| `SetFileCompletionNotificationModes` with `FILE_SKIP_SET_EVENT_ON_HANDLE` alone | Returns `TRUE`. The flag only suppresses signalling the handle's own event; a caller that gets the signalling it asked to skip is not harmed by it. c-ares requests this flag by itself and treats failure as fatal to its whole event backend. |
+| `SetFileCompletionNotificationModes` with `FILE_SKIP_SET_EVENT_ON_HANDLE` alone | Returns `TRUE`. The flag only suppresses signalling the handle's own event; a caller that gets the signalling it asked to skip is not harmed by it. c-ares requests this flag by itself and treats failure as fatal to its whole event backend. The same answer is given where the system has the export and fails it with `ERROR_INVALID_FUNCTION`, which the 32-bit `kernel32.dll` of Server 2003 x64 does. |
 | `SetCurrentProcessExplicitAppUserModelID` | Accepts and discards the ID, but rejects a null one with `E_INVALIDARG`, as the real function does. Vista has no AppUserModelID concept to store it in. |
 | `BufferedPaintStopAllAnimations` | Returns `S_OK`. Nothing in the window is animating, since nothing ever starts; see the buffered animation entry below. |
 | `BufferedPaintRenderAnimation` | Returns `FALSE`, which is the real function's answer for a window with no animation in progress, and so tells the caller to paint. |

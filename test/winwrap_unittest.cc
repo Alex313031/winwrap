@@ -4401,7 +4401,19 @@ namespace {
       if (module) {
         wchar_t loaded_from[MAX_PATH] = {};
         ::GetModuleFileNameW(module, loaded_from, MAX_PATH);
-        CHECK(_wcsnicmp(loaded_from, system_dir, system_length) == 0,
+        // A 32-bit program on 64-bit Windows has its system directory
+        // redirected, and XP x64 and Server 2003 x64 name a module by where
+        // it really is, SysWOW64, where later ones say System32.
+        wchar_t wow64_dir[MAX_PATH] = {};
+        UINT wow64_length           = 0;
+        using GetWow64DirFn         = UINT(WINAPI*)(LPWSTR, UINT);
+        if (const auto get_wow64_dir =
+                reinterpret_cast<GetWow64DirFn>(reinterpret_cast<void*>(::GetProcAddress(
+                    ::GetModuleHandleW(L"kernel32.dll"), "GetSystemWow64DirectoryW")))) {
+          wow64_length = get_wow64_dir(wow64_dir, MAX_PATH);
+        }
+        CHECK(_wcsnicmp(loaded_from, system_dir, system_length) == 0 ||
+                  (wow64_length != 0 && _wcsnicmp(loaded_from, wow64_dir, wow64_length) == 0),
               L"it was loaded from \"" << Printable(loaded_from) << L"\"");
         ::FreeLibrary(module);
       }
