@@ -327,6 +327,21 @@
       },
       'msvs_settings': {
         'VCCLCompilerTool': {
+          # /Z7: the debug information goes into the objects, and so into
+          # winwrap.lib itself, where the linker of whatever links the
+          # library finds it. With /Zi each object only names the compiler's
+          # .pdb by its path in the tree that built it, and a winwrap.lib
+          # used anywhere else gives LNK4099 and no symbols for winwrap's
+          # code. The Makefile says the same at more length.
+          #
+          # As a setting and not as an option in the list below, so that it
+          # replaces the consuming tree's choice of format instead of being
+          # a second one on the command line, which cl reports with D9025.
+          # A target's own value takes precedence over target_defaults. A
+          # tree that sets the format inside a configuration, as a
+          # Chromium-era common.gypi does to turn debug information off for
+          # a fast build, still gets what it asked for there.
+          'DebugInformationFormat': '1',
           'AdditionalOptions': [
             # The equivalent of winwrap_private_config in src/BUILD.gn. These go
             # in AdditionalOptions rather than 'defines', and in this order,

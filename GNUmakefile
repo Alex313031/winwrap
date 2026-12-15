@@ -355,7 +355,7 @@ $(OBJDIR)/%.o: %.cc $(HEADERS)
 # form, the marker and the include directory.
 $(OBJDIR)/winwrap_res.o: src/base/dll/winwrap.rc src/base/winwrap_version.h
 	@$(call MKDIR,$(OBJDIR))
-	$(WINDRES) $(FORMDEF) -DUSING_WINWRAP -Isrc -O coff -o $@ src/base/dll/winwrap.rc
+	$(WINDRES) $(FORMDEF) -DUSING_WINWRAP -Isrc -Isrc/base -O coff -o $@ src/base/dll/winwrap.rc
 
 # The generated files are checked in, so this build needs no Python. This
 # target only verifies they agree with their sources. One of them,

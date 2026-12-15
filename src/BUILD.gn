@@ -144,6 +144,11 @@ shared_library("winwrap_shared") {
   public_configs = [ "../:winwrap_public_config" ]
 }
 
+# No /Z7 here, where the Makefile, winwrap.gyp and the Visual Studio project
+# all set it for the static library. This build is clang-cl's, which keeps
+# debug information in the objects whichever of /Zi and /Z7 it is given, so
+# winwrap.lib already carries its own. Adding the flag would only turn debug
+# information on in a tree that had chosen to build without any.
 static_library("winwrap_static") {
   output_name = "winwrap"
 
