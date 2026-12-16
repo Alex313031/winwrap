@@ -453,6 +453,9 @@
         'test/plain_names_test.h',
         'test/winwrap_crt_tests.cc',
         'test/winwrap_crt_tests.h',
+        # The icon and the version resource. The icon's path in it is relative
+        # to test, which is on include_dirs above.
+        'test/winwrap_test.rc',
         'test/winwrap_unittest.cc',
         'test/winwrap_unittest.h',
         'test/winwrap_unittest_utils.cc',

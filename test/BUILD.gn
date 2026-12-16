@@ -19,6 +19,9 @@ executable("winwrap_unit_test") {
     "plain_names_test.h",
     "winwrap_crt_tests.cc",
     "winwrap_crt_tests.h",
+
+    # The icon and the version resource.
+    "winwrap_test.rc",
     "winwrap_unittest.cc",
     "winwrap_unittest.h",
     "winwrap_unittest_utils.cc",

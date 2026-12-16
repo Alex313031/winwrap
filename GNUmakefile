@@ -310,7 +310,7 @@ test: $(TESTEXE)
 	@echo  Run it from that directory. Nothing needs installing.
 
 TESTOBJECTS := $(OBJDIR)/winwrap_unittest.o $(OBJDIR)/winwrap_unittest_utils.o \
-		$(OBJDIR)/winwrap_crt_tests.o \
+		$(OBJDIR)/winwrap_crt_tests.o $(OBJDIR)/winwrap_test_res.o \
 		$(OBJDIR)/plain_names_test.o
 
 $(TESTEXE): $(TESTOBJECTS) $(LIBTARGET)
@@ -332,6 +332,15 @@ $(OBJDIR)/winwrap_crt_tests.o: test/winwrap_crt_tests.cc test/winwrap_crt_tests.
 		test/winwrap_unittest_utils.h test/winwrap_unittest.h $(HEADERS)
 	@$(call MKDIR,$(OBJDIR))
 	$(CXX) -c $(TESTCXXFLAGS) -o $@ test/winwrap_crt_tests.cc
+
+# The test's icon and version resource. -Itest is what the icon's path in the
+# .rc is relative to: windres looks for a resource's file from where it was
+# run and then along the include directories, not beside the .rc.
+$(OBJDIR)/winwrap_test_res.o: test/winwrap_test.rc assets/winwrap.ico \
+		src/base/winwrap_version.h
+	@$(call MKDIR,$(OBJDIR))
+	$(WINDRES) $(FORMDEF) $(filter -D_DEBUG,$(OPTFLAGS)) -DUSING_WINWRAP -Itest -Isrc \
+		-Isrc/base -O coff -o $@ test/winwrap_test.rc
 
 # The test's one C file, which has to be C: see its header. TESTCXXFLAGS
 # without the language standard, which gcc would reject for C.

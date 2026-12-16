@@ -99,6 +99,10 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <!-- The icon and the version resource. -->
+    <ResourceCompile Include="winwrap_test.rc" />
+  </ItemGroup>
+  <ItemGroup>
     <ClInclude Include="plain_names_test.h" />
     <ClInclude Include="winwrap_crt_tests.h" />
     <ClInclude Include="winwrap_unittest.h" />

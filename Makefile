@@ -414,7 +414,7 @@ test: $(TESTEXE)
 	@echo  Run it from that directory; nothing needs installing.
 
 TESTOBJECTS = $(OBJDIR)\winwrap_unittest.obj $(OBJDIR)\winwrap_unittest_utils.obj \
-		$(OBJDIR)\winwrap_crt_tests.obj \
+		$(OBJDIR)\winwrap_crt_tests.obj $(OBJDIR)\winwrap_test.res \
 		$(OBJDIR)\plain_names_test.obj
 
 $(TESTEXE): $(TESTOBJECTS) $(LIBTARGET)
@@ -441,6 +441,20 @@ $(OBJDIR)\winwrap_crt_tests.obj: test\winwrap_crt_tests.cc test\winwrap_crt_test
 		test\winwrap_unittest_utils.h test\winwrap_unittest.h $(HEADERS)
 	@if not exist $(OBJDIR) mkdir $(OBJDIR)
 	cl $(TESTFLAGS) test\winwrap_crt_tests.cc
+
+# The test's icon and version resource. /I test is what the icon's path in
+# the .rc is relative to, wherever rc was run from.
+!IF "$(DEBUG)" != "0"
+TESTRCDEBUG = /D_DEBUG
+!ELSE
+TESTRCDEBUG =
+!ENDIF
+
+$(OBJDIR)\winwrap_test.res: test\winwrap_test.rc assets\winwrap.ico \
+		src\base\winwrap_version.h
+	@if not exist $(OBJDIR) mkdir $(OBJDIR)
+	rc /nologo $(FORMDEF) $(TESTRCDEBUG) /DUSING_WINWRAP /fo$@ /I test /I src /I src\base \
+		test\winwrap_test.rc
 
 # /ignore:4221 because a couple of these translation units are legitimately
 # empty on some configurations, which lib warns about to no useful end.
