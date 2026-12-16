@@ -121,8 +121,18 @@ BOOL WINAPI ww_SymGetSearchPathW(HANDLE hProcess, PWSTR SearchPath, DWORD Search
   // The length is in characters, and a wide character can take two bytes in a
   // double-byte code page, so the ANSI buffer has room for twice as many.
   // Asking for less would truncate a path that fits the caller's buffer.
-  const DWORD ansi_length = SearchPathLength > 0x3FFFFFFF ? 0x7FFFFFFF : SearchPathLength * 2;
-  HeapBuffer ansi(ansi_length);
+  //
+  // The buffer itself is larger than the length the ANSI function is told.
+  // XP's dbghelp copies with strncat, which appends as many characters as it
+  // was given room for and then a terminator after them: a path at least as
+  // long as the buffer is written one byte past its end. With a buffer of
+  // exactly the stated length that byte lands on the heap's own bookkeeping
+  // for the next block, and the process dies somewhere unrelated, much
+  // later, if at all. A few bytes spare and not one, since nothing is saved
+  // by cutting it fine against a function already caught counting wrong.
+  constexpr DWORD kSpare  = 8;
+  const DWORD ansi_length = SearchPathLength > 0x3FFFFFFF ? 0x7FFFFFF0 : SearchPathLength * 2;
+  HeapBuffer ansi(static_cast<size_t>(ansi_length) + kSpare);
   if (!ansi) {
     ::SetLastError(ERROR_NOT_ENOUGH_MEMORY);
     return FALSE;
@@ -130,9 +140,9 @@ BOOL WINAPI ww_SymGetSearchPathW(HANDLE hProcess, PWSTR SearchPath, DWORD Search
   if (!get_ansi(hProcess, ansi.As<char>(), ansi_length)) {
     return FALSE; // With dbghelp's own error: no such session, usually.
   }
-  // The ANSI function is given no room to spare, so terminate it here rather
-  // than trust that a path filling the buffer was terminated there.
-  ansi.As<char>()[ansi_length - 1] = '\0';
+  // Terminated here whatever was done there, in the spare room, so that a
+  // path that filled the stated length keeps its last character.
+  ansi.As<char>()[ansi_length] = '\0';
 
   if (ansi.As<char>()[0] == '\0') {
     SearchPath[0] = L'\0';
