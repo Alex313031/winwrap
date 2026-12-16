@@ -113,6 +113,62 @@ void InstallTestOutput() {
   std::wcout.rdbuf(new WinOutput);
 }
 
+namespace {
+
+  // Straight to the output handle, with nothing from the C++ library or the
+  // heap: the crash may have happened inside either. WriteFile reaches a
+  // console as well as a file.
+  LONG WINAPI ReportCrash(EXCEPTION_POINTERS* info) {
+    const EXCEPTION_RECORD* const record = info->ExceptionRecord;
+    // Which module the address is in, and how far into it, which is what
+    // can be looked up in a map file or a disassembly whatever address the
+    // module was loaded at.
+    char path[MAX_PATH]             = "?";
+    const char* leaf                = path;
+    ULONG_PTR offset                = reinterpret_cast<ULONG_PTR>(record->ExceptionAddress);
+    MEMORY_BASIC_INFORMATION region = {};
+    if (::VirtualQuery(record->ExceptionAddress, &region, sizeof(region)) != 0 &&
+        region.AllocationBase != nullptr) {
+      if (::GetModuleFileNameA(static_cast<HMODULE>(region.AllocationBase), path, MAX_PATH) == 0) {
+        path[0] = '?';
+        path[1] = 0;
+      }
+      offset -= reinterpret_cast<ULONG_PTR>(region.AllocationBase);
+      for (const char* p = path; *p != 0; ++p) {
+        if (*p == '\\' || *p == '/') {
+          leaf = p + 1;
+        }
+      }
+    }
+    char text[512];
+    int length = ::wsprintfA(text, "\r\n    CRASH: exception 0x%08lX in %s at offset %p\r\n",
+                             record->ExceptionCode, leaf, reinterpret_cast<void*>(offset));
+    if (record->ExceptionCode == static_cast<DWORD>(EXCEPTION_ACCESS_VIOLATION) &&
+        record->NumberParameters >= 2) {
+      const ULONG_PTR kind = record->ExceptionInformation[0];
+      length += ::wsprintfA(text + length, "    %s address %p\r\n",
+                            kind == 0   ? "reading"
+                            : kind == 1 ? "writing"
+                                        : "executing",
+                            reinterpret_cast<void*>(record->ExceptionInformation[1]));
+    }
+    length += ::wsprintfA(text + length,
+                          "    The last test named above is the one that was running.\r\n");
+    DWORD written = 0;
+    ::WriteFile(::GetStdHandle(STD_OUTPUT_HANDLE), text, static_cast<DWORD>(length), &written,
+                nullptr);
+    // Ended here and now, with the exception as the exit code: no dialog,
+    // and nothing more run in a process that is in an unknown state.
+    ::TerminateProcess(::GetCurrentProcess(), record->ExceptionCode);
+    return EXCEPTION_EXECUTE_HANDLER;
+  }
+
+} // namespace
+
+void InstallCrashReport() {
+  ::SetUnhandledExceptionFilter(ReportCrash);
+}
+
 bool OwnsItsConsole() {
   // No console at all: launched by a GUI parent with no handles, or with
   // output redirected and no console allocated. Nothing to hold open.

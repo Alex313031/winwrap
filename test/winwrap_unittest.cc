@@ -4470,6 +4470,8 @@ int wmain(int argc, WCHAR* argv[]) {
   // std::wcout goes through WinOutput, in winwrap_unittest_utils.cc, and not
   // through the C runtime.
   InstallTestOutput();
+  // A crash names itself and ends the run, in place of a dialog.
+  InstallCrashReport();
 
   std::wcout << L"Winwrap Stress Tests" << std::endl;
   std::wcout << L"Built against winwrap v" << kWinWrapVer << std::endl;

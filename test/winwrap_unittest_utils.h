@@ -84,6 +84,15 @@ inline const LCID kEnUs = MAKELCID(MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US),
 // does it, in winwrap_unittest_utils.cc. Called once, first thing in wmain.
 void InstallTestOutput();
 
+// Makes a crash report itself and end the program, in place of the system's
+// error dialog. An access violation or the like prints one line with the
+// exception, the module and the offset in it, under the name of the test that
+// was running, and the process exits with the exception code.
+//
+// Without it a crash on XP, run from a batch file, leaves a dialog up and the
+// console waiting on it, and says nothing about where it happened.
+void InstallCrashReport();
+
 // Whether this process created the console it is printing to, rather than
 // inheriting one that will outlive it.
 //
