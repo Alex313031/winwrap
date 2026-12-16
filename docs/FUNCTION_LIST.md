@@ -133,7 +133,7 @@ These are not Win32 functions. They are the "secure" string functions of
 Vista. Only a program built with MinGW-w64 against `msvcrt.dll` imports them:
 MSVC's runtime is its own, and MinGW's UCRT flavour uses `ucrtbase.dll`. So
 they are compiled only in that build, by `GNUmakefile`, and the MSVC and GN
-builds leave `src/msvcrt/crt_secure.cc` out.
+builds leave `src/msvcrt` out.
 
 They are redirected in the static form, and a `winwrap.dll` built by
 `GNUmakefile` exports them, so a program using either form gets them. A
@@ -147,6 +147,28 @@ They are redirected in the static form, and a `winwrap.dll` built by
 | `strncat_s`, `wcsncat_s` | Vista | Likewise |
 | `swprintf_s`, `vswprintf_s` | Vista | `_vsnwprintf`, with the terminator and the error for a full buffer settled afterwards. `%n` is not refused |
 | `_wsplitpath_s` | Vista | The runtime's own algorithm, in the form current Windows has: a `\\?\` prefix is kept as part of the directory. Vista's own `msvcrt.dll` steps over the prefix instead |
+| `_splitpath_s` | Vista | The same algorithm for narrow strings, stepping over two-byte characters |
+| `_makepath_s`, `_wmakepath_s` | Vista | The runtime's own algorithm |
+| `strtok_s` | Vista | Likewise |
+| `_strlwr_s`, `_strupr_s`, `_wcslwr_s`, `_wcsupr_s` | Vista | The size check, then the runtime's own `_strlwr` and relations, so the locale is honoured |
+| `_itoa_s`, `_ltoa_s`, `_ultoa_s`, `_i64toa_s`, `_ui64toa_s` and their `w` forms (`_itow_s`, ...) | Vista | The runtime's own algorithm |
+| `_snprintf_s`, `_vsnprintf_s`, `_snwprintf_s`, `_vsnwprintf_s` | Vista | `_vsnprintf` or `_vsnwprintf`, with the count, `_TRUNCATE` and the terminator settled afterwards. `%n` is not refused |
+| `fopen_s`, `_wfopen_s` | Vista | `_fsopen`, with the sharing `_SH_SECURE` stands for: readers share with readers, a writer with nobody. Mode strings are XP's, so no `ccs=` |
+| `mbstowcs_s`, `wcstombs_s` | Vista | `mbstowcs` or `wcstombs`, with the sizes, `_TRUNCATE` and the terminator settled afterwards |
+| `printf_s`, `fprintf_s`, `vprintf_s`, `vfprintf_s` and their `w` forms (`wprintf_s`, ...) | Vista | The runtime's own `vfprintf` or `vfwprintf` after the checks for a stream and a format. `%n` is not refused |
+| `vsnprintf_s` | Vista | `_vsnprintf_s` under its other name |
+| `freopen_s`, `_wfreopen_s` | Vista | `freopen`. The file is reopened shared, not with the sharing of `fopen_s` |
+| `_putenv_s`, `_wputenv_s` | Vista | `_putenv` with the name and value joined |
+| `_wgetenv_s` | Vista | `_wgetenv` and a copy, with the size reported |
+| `qsort_s` | Vista | A heap sort of winwrap's own, since the runtime's `qsort` cannot carry the context pointer |
+| `bsearch_s` | Vista | The runtime's own loop |
+
+MinGW's own runtime already supplies a number of others on XP, among them
+`memcpy_s`, `memmove_s`, `sprintf_s`, `vsprintf_s`, `wcstok_s`, `strerror_s`
+and `getenv_s`, and those are left to it.
+
+The formatting functions are in `src/msvcrt/printf.cc` and the rest in
+`src/msvcrt/crt_secure.cc`.
 
 None of them calls an invalid parameter handler, because XP's `msvcrt.dll`
 has none. See [INCOMPLETE_FUNCS.md](INCOMPLETE_FUNCS.md).

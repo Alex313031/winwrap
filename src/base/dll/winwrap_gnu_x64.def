@@ -12,10 +12,37 @@
 
 LIBRARY winwrap.dll
 EXPORTS
+    _i64toa_s = ww__i64toa_s
+    _i64tow_s = ww__i64tow_s
+    _itoa_s = ww__itoa_s
+    _itow_s = ww__itow_s
+    _ltoa_s = ww__ltoa_s
+    _ltow_s = ww__ltow_s
+    _makepath_s = ww__makepath_s
+    _putenv_s = ww__putenv_s
+    _snprintf_s = ww__snprintf_s
+    _snwprintf_s = ww__snwprintf_s
+    _splitpath_s = ww__splitpath_s
+    _strlwr_s = ww__strlwr_s
+    _strupr_s = ww__strupr_s
+    _ui64toa_s = ww__ui64toa_s
+    _ui64tow_s = ww__ui64tow_s
+    _ultoa_s = ww__ultoa_s
+    _ultow_s = ww__ultow_s
+    _vsnprintf_s = ww__vsnprintf_s
+    _vsnwprintf_s = ww__vsnwprintf_s
+    _wcslwr_s = ww__wcslwr_s
+    _wcsupr_s = ww__wcsupr_s
+    _wfopen_s = ww__wfopen_s
+    _wfreopen_s = ww__wfreopen_s
+    _wgetenv_s = ww__wgetenv_s
+    _wmakepath_s = ww__wmakepath_s
+    _wputenv_s = ww__wputenv_s
     _wsplitpath_s = ww__wsplitpath_s
     AcquireSRWLockExclusive = ww_AcquireSRWLockExclusive
     AcquireSRWLockShared = ww_AcquireSRWLockShared
     BeginBufferedAnimation = ww_BeginBufferedAnimation
+    bsearch_s = ww_bsearch_s
     BufferedPaintRenderAnimation = ww_BufferedPaintRenderAnimation
     BufferedPaintStopAllAnimations = ww_BufferedPaintStopAllAnimations
     CancelIoEx = ww_CancelIoEx
@@ -49,7 +76,11 @@ EXPORTS
     FlsGetValue = ww_FlsGetValue
     FlsSetValue = ww_FlsSetValue
     FlushProcessWriteBuffers = ww_FlushProcessWriteBuffers
+    fopen_s = ww_fopen_s
+    fprintf_s = ww_fprintf_s
     FreeLibraryWhenCallbackReturns = ww_FreeLibraryWhenCallbackReturns
+    freopen_s = ww_freopen_s
+    fwprintf_s = ww_fwprintf_s
     GetApplicationRestartSettings = ww_GetApplicationRestartSettings
     GetCurrencyFormatEx = ww_GetCurrencyFormatEx
     GetCurrentProcessExplicitAppUserModelID = ww_GetCurrentProcessExplicitAppUserModelID
@@ -84,7 +115,10 @@ EXPORTS
     LCMapStringEx = ww_LCMapStringEx
     LoadLibraryExW = ww_LoadLibraryExW
     LocaleNameToLCID = ww_LocaleNameToLCID
+    mbstowcs_s = ww_mbstowcs_s
     NeedCurrentDirectoryForExePathW = ww_NeedCurrentDirectoryForExePathW
+    printf_s = ww_printf_s
+    qsort_s = ww_qsort_s
     QueryFullProcessImageNameW = ww_QueryFullProcessImageNameW
     QueryThreadCycleTime = ww_QueryThreadCycleTime
     RegGetValueW = ww_RegGetValueW
@@ -108,6 +142,7 @@ EXPORTS
     strcpy_s = ww_strcpy_s
     strncat_s = ww_strncat_s
     strncpy_s = ww_strncpy_s
+    strtok_s = ww_strtok_s
     swprintf_s = ww_swprintf_s
     SymGetSearchPathW = ww_SymGetSearchPathW
     SymSetSearchPathW = ww_SymSetSearchPathW
@@ -115,7 +150,12 @@ EXPORTS
     TryAcquireSRWLockExclusive = ww_TryAcquireSRWLockExclusive
     TryAcquireSRWLockShared = ww_TryAcquireSRWLockShared
     UnregisterApplicationRestart = ww_UnregisterApplicationRestart
+    vfprintf_s = ww_vfprintf_s
+    vfwprintf_s = ww_vfwprintf_s
+    vprintf_s = ww_vprintf_s
+    vsnprintf_s = ww_vsnprintf_s
     vswprintf_s = ww_vswprintf_s
+    vwprintf_s = ww_vwprintf_s
     WaitForThreadpoolTimerCallbacks = ww_WaitForThreadpoolTimerCallbacks
     WaitForThreadpoolWaitCallbacks = ww_WaitForThreadpoolWaitCallbacks
     WakeAllConditionVariable = ww_WakeAllConditionVariable
@@ -124,5 +164,7 @@ EXPORTS
     wcscpy_s = ww_wcscpy_s
     wcsncat_s = ww_wcsncat_s
     wcsncpy_s = ww_wcsncpy_s
+    wcstombs_s = ww_wcstombs_s
     winwrap_RegGetValueFallbackW
     winwrap_TaskDialogIndirectFallback
+    wprintf_s = ww_wprintf_s

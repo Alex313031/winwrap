@@ -345,11 +345,29 @@ either way. The difference is that a program with such a bug stops on Vista
 and later, and carries on with an empty string on XP. A program that checks
 the return value sees no difference.
 
-`swprintf_s` and `vswprintf_s` have one more. The real ones refuse `%n` in
-the format, which writes through a pointer taken from the arguments. The
-fallback formats with `_vsnwprintf`, which honours it. A failure of
-`_vsnwprintf` for any other reason than size is also reported as `ERANGE`,
-since it does not say which it was.
+`swprintf_s`, `vswprintf_s`, the `_snprintf_s` family and the ones that
+write to a stream (`printf_s`, `fprintf_s` and relations) have one more. The real ones refuse `%n` in the format, which writes through a
+pointer taken from the arguments, and stop the program at a conversion they
+do not know. The fallbacks format with XP's own `_vsnwprintf`, `_vsnprintf`,
+`vfprintf` and `vfwprintf`, which honour the first and print what they can
+of the second. A failure of those for any other reason than
+size is also reported as the output not fitting, since they do not say which
+it was.
+
+`fopen_s` and `_wfopen_s` open through XP's `_fsopen`, so the mode string is
+what XP's runtime understands: the `ccs=` encodings and the `N` flag of the
+later runtime are not there. The sharing is the real function's: a file
+opened only for reading can be read by others, and one opened for writing is
+shared with nobody. `freopen_s` and `_wfreopen_s` are the exception: XP's
+`freopen` takes no sharing mode, so the file they reopen is shared.
+
+`qsort_s` sorts with a heap sort of winwrap's own. The result is sorted
+either way; elements that compare equal can end up in a different order
+from the one the real function leaves them in, which no caller may rely on.
+
+`_wsplitpath_s` and `_splitpath_s` keep a `\\?\` prefix as part of the
+directory, which is what `msvcrt.dll` does from Windows 10. Vista's steps
+over the prefix and splits the rest.
 
 ### `QueryFullProcessImageNameW`: needs more access, and a drive letter
 

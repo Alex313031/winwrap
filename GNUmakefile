@@ -184,6 +184,7 @@ SOURCES := \
 	kernel32/tick_count \
 	kernel32/timezone \
 	msvcrt/crt_secure \
+	msvcrt/printf \
 	shell32/shell32 \
 	user32/user32 \
 	uxtheme/uxtheme

@@ -27,6 +27,8 @@ config("winwrap_public_config") {
   if (is_component_winwrap) {
     # So consumers can easily tell if they are built against the shared lib.
     defines += [ "WINWRAP_DLL" ]
+  } else {
+    defines += [ "WINWRAP_STATIC" ]
   }
 }
 

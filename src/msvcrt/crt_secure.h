@@ -34,6 +34,7 @@
 
  #include <errno.h>  // errno_t, EINVAL, ERANGE, STRUNCATE
  #include <stdarg.h> // va_list
+ #include <stdio.h>  // FILE
 
 extern "C" {
 
@@ -71,6 +72,105 @@ errno_t __cdecl ww__wsplitpath_s(const wchar_t* path,
                                  wchar_t* ext,
                                  size_t ext_size);
 
+// --- The rest: paths, tokens, case, numbers, counted formatting, files and
+// --- conversion between narrow and wide ------------------------------------
+errno_t __cdecl ww__splitpath_s(const char* path,
+                                char* drive,
+                                size_t drive_size,
+                                char* dir,
+                                size_t dir_size,
+                                char* fname,
+                                size_t fname_size,
+                                char* ext,
+                                size_t ext_size);
+errno_t __cdecl ww__makepath_s(char* path,
+                               size_t path_size,
+                               const char* drive,
+                               const char* dir,
+                               const char* fname,
+                               const char* ext);
+errno_t __cdecl ww__wmakepath_s(wchar_t* path,
+                                size_t path_size,
+                                const wchar_t* drive,
+                                const wchar_t* dir,
+                                const wchar_t* fname,
+                                const wchar_t* ext);
+char* __cdecl ww_strtok_s(char* text, const char* delimiters, char** context);
+errno_t __cdecl ww__strlwr_s(char* text, size_t size);
+errno_t __cdecl ww__strupr_s(char* text, size_t size);
+errno_t __cdecl ww__wcslwr_s(wchar_t* text, size_t size);
+errno_t __cdecl ww__wcsupr_s(wchar_t* text, size_t size);
+errno_t __cdecl ww__itoa_s(int value, char* dest, size_t dest_size, int radix);
+errno_t __cdecl ww__itow_s(int value, wchar_t* dest, size_t dest_size, int radix);
+errno_t __cdecl ww__ltoa_s(long value, char* dest, size_t dest_size, int radix);
+errno_t __cdecl ww__ltow_s(long value, wchar_t* dest, size_t dest_size, int radix);
+errno_t __cdecl ww__ultoa_s(unsigned long value, char* dest, size_t dest_size, int radix);
+errno_t __cdecl ww__ultow_s(unsigned long value, wchar_t* dest, size_t dest_size, int radix);
+errno_t __cdecl ww__i64toa_s(long long value, char* dest, size_t dest_size, int radix);
+errno_t __cdecl ww__i64tow_s(long long value, wchar_t* dest, size_t dest_size, int radix);
+errno_t __cdecl ww__ui64toa_s(unsigned long long value, char* dest, size_t dest_size, int radix);
+errno_t __cdecl ww__ui64tow_s(unsigned long long value, wchar_t* dest, size_t dest_size, int radix);
+int __cdecl ww__vsnprintf_s(char* dest,
+                            size_t dest_size,
+                            size_t count,
+                            const char* format,
+                            va_list arguments);
+int __cdecl ww__vsnwprintf_s(wchar_t* dest,
+                             size_t dest_size,
+                             size_t count,
+                             const wchar_t* format,
+                             va_list arguments);
+errno_t __cdecl ww_fopen_s(FILE** file, const char* name, const char* mode);
+errno_t __cdecl ww__wfopen_s(FILE** file, const wchar_t* name, const wchar_t* mode);
+errno_t __cdecl ww_mbstowcs_s(size_t* converted,
+                              wchar_t* dest,
+                              size_t dest_size,
+                              const char* src,
+                              size_t count);
+errno_t __cdecl ww_wcstombs_s(size_t* converted,
+                              char* dest,
+                              size_t dest_size,
+                              const wchar_t* src,
+                              size_t count);
+int __cdecl ww__snprintf_s(char* dest, size_t dest_size, size_t count, const char* format, ...);
+int __cdecl ww__snwprintf_s(wchar_t* dest,
+                            size_t dest_size,
+                            size_t count,
+                            const wchar_t* format,
+                            ...);
+
+// --- Formatting to a stream, in printf.cc with the rest of the formatting --
+int __cdecl ww_vfprintf_s(FILE* stream, const char* format, va_list arguments);
+int __cdecl ww_vfwprintf_s(FILE* stream, const wchar_t* format, va_list arguments);
+int __cdecl ww_vprintf_s(const char* format, va_list arguments);
+int __cdecl ww_vwprintf_s(const wchar_t* format, va_list arguments);
+int __cdecl ww_fprintf_s(FILE* stream, const char* format, ...);
+int __cdecl ww_printf_s(const char* format, ...);
+int __cdecl ww_fwprintf_s(FILE* stream, const wchar_t* format, ...);
+int __cdecl ww_wprintf_s(const wchar_t* format, ...);
+int __cdecl ww_vsnprintf_s(char* dest,
+                           size_t dest_size,
+                           size_t count,
+                           const char* format,
+                           va_list arguments);
+
+// --- Reopening, the environment, sorting and searching ---------------------
+errno_t __cdecl ww_freopen_s(FILE** file, const char* name, const char* mode, FILE* stream);
+errno_t __cdecl ww__wfreopen_s(FILE** file, const wchar_t* name, const wchar_t* mode, FILE* stream);
+errno_t __cdecl ww__putenv_s(const char* name, const char* value);
+errno_t __cdecl ww__wputenv_s(const wchar_t* name, const wchar_t* value);
+errno_t __cdecl ww__wgetenv_s(size_t* needed, wchar_t* dest, size_t dest_size, const wchar_t* name);
+void __cdecl ww_qsort_s(void* base,
+                        size_t count,
+                        size_t width,
+                        int(__cdecl* compare)(void*, const void*, const void*),
+                        void* context);
+void* __cdecl ww_bsearch_s(const void* key,
+                           const void* base,
+                           size_t count,
+                           size_t width,
+                           int(__cdecl* compare)(void*, const void*, const void*),
+                           void* context);
 } // extern "C"
 
 // The fallbacks by themselves, without the hand-over to msvcrt.dll. Nothing
@@ -97,6 +197,82 @@ namespace winwrap {
                           size_t fname_size,
                           wchar_t* ext,
                           size_t ext_size);
+    errno_t _splitpath_s(const char* path,
+                         char* drive,
+                         size_t drive_size,
+                         char* dir,
+                         size_t dir_size,
+                         char* fname,
+                         size_t fname_size,
+                         char* ext,
+                         size_t ext_size);
+    errno_t _makepath_s(char* path,
+                        size_t path_size,
+                        const char* drive,
+                        const char* dir,
+                        const char* fname,
+                        const char* ext);
+    errno_t _wmakepath_s(wchar_t* path,
+                         size_t path_size,
+                         const wchar_t* drive,
+                         const wchar_t* dir,
+                         const wchar_t* fname,
+                         const wchar_t* ext);
+    char* strtok_s(char* text, const char* delimiters, char** context);
+    errno_t _strlwr_s(char* text, size_t size);
+    errno_t _strupr_s(char* text, size_t size);
+    errno_t _wcslwr_s(wchar_t* text, size_t size);
+    errno_t _wcsupr_s(wchar_t* text, size_t size);
+    errno_t _itoa_s(int value, char* dest, size_t dest_size, int radix);
+    errno_t _itow_s(int value, wchar_t* dest, size_t dest_size, int radix);
+    errno_t _ltoa_s(long value, char* dest, size_t dest_size, int radix);
+    errno_t _ltow_s(long value, wchar_t* dest, size_t dest_size, int radix);
+    errno_t _ultoa_s(unsigned long value, char* dest, size_t dest_size, int radix);
+    errno_t _ultow_s(unsigned long value, wchar_t* dest, size_t dest_size, int radix);
+    errno_t _i64toa_s(long long value, char* dest, size_t dest_size, int radix);
+    errno_t _i64tow_s(long long value, wchar_t* dest, size_t dest_size, int radix);
+    errno_t _ui64toa_s(unsigned long long value, char* dest, size_t dest_size, int radix);
+    errno_t _ui64tow_s(unsigned long long value, wchar_t* dest, size_t dest_size, int radix);
+    int _vsnprintf_s(char* dest,
+                     size_t dest_size,
+                     size_t count,
+                     const char* format,
+                     va_list arguments);
+    int _vsnwprintf_s(wchar_t* dest,
+                      size_t dest_size,
+                      size_t count,
+                      const wchar_t* format,
+                      va_list arguments);
+    errno_t fopen_s(FILE** file, const char* name, const char* mode);
+    errno_t _wfopen_s(FILE** file, const wchar_t* name, const wchar_t* mode);
+    errno_t mbstowcs_s(size_t* converted,
+                       wchar_t* dest,
+                       size_t dest_size,
+                       const char* src,
+                       size_t count);
+    errno_t wcstombs_s(size_t* converted,
+                       char* dest,
+                       size_t dest_size,
+                       const wchar_t* src,
+                       size_t count);
+    int vfprintf_s(FILE* stream, const char* format, va_list arguments);
+    int vfwprintf_s(FILE* stream, const wchar_t* format, va_list arguments);
+    errno_t freopen_s(FILE** file, const char* name, const char* mode, FILE* stream);
+    errno_t _wfreopen_s(FILE** file, const wchar_t* name, const wchar_t* mode, FILE* stream);
+    errno_t _putenv_s(const char* name, const char* value);
+    errno_t _wputenv_s(const wchar_t* name, const wchar_t* value);
+    errno_t _wgetenv_s(size_t* needed, wchar_t* dest, size_t dest_size, const wchar_t* name);
+    void qsort_s(void* base,
+                 size_t count,
+                 size_t width,
+                 int(__cdecl* compare)(void*, const void*, const void*),
+                 void* context);
+    void* bsearch_s(const void* key,
+                    const void* base,
+                    size_t count,
+                    size_t width,
+                    int(__cdecl* compare)(void*, const void*, const void*),
+                    void* context);
   } // namespace crt_fallback
 } // namespace winwrap
 #else

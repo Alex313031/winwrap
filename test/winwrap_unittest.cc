@@ -4712,6 +4712,266 @@ namespace {
     }
   }
 
+  // The second batch, the same way: by the names a program writes, on
+  // arguments that are in order.
+  void TestCrtSecureMore() {
+    std::wcout << L"  msvcrt.dll secure functions: paths, numbers, formatting, files" << std::endl;
+    {
+      char drive[_MAX_DRIVE], dir[_MAX_DIR], fname[_MAX_FNAME], ext[_MAX_EXT];
+      CHECK(::_splitpath_s("C:\\dir\\sub/file.tar.gz", drive, _MAX_DRIVE, dir, _MAX_DIR, fname,
+                           _MAX_FNAME, ext, _MAX_EXT) == 0 &&
+                strcmp(drive, "C:") == 0 && strcmp(dir, "\\dir\\sub/") == 0 &&
+                strcmp(fname, "file.tar") == 0 && strcmp(ext, ".gz") == 0,
+            L"_splitpath_s");
+      char path[_MAX_PATH];
+      CHECK(::_makepath_s(path, _MAX_PATH, "c", "\\dir", "file", "txt") == 0 &&
+                strcmp(path, "c:\\dir\\file.txt") == 0,
+            L"_makepath_s gave \"" << path << L"\"");
+      wchar_t wide_path[_MAX_PATH];
+      CHECK(::_wmakepath_s(wide_path, _MAX_PATH, L"c:", L"dir/", L"file", L".txt") == 0 &&
+                wcscmp(wide_path, L"c:dir/file.txt") == 0,
+            L"_wmakepath_s gave \"" << Printable(wide_path) << L"\"");
+    }
+    {
+      char text[]   = " one, two,,three ";
+      char* context = nullptr;
+      const char* a = ::strtok_s(text, " ,", &context);
+      const char* b = ::strtok_s(nullptr, " ,", &context);
+      const char* c = ::strtok_s(nullptr, " ,", &context);
+      const char* d = ::strtok_s(nullptr, " ,", &context);
+      CHECK(a && b && c && !d && strcmp(a, "one") == 0 && strcmp(b, "two") == 0 &&
+                strcmp(c, "three") == 0,
+            L"strtok_s");
+    }
+    {
+      char narrow[8]  = "MiXed1";
+      wchar_t wide[8] = L"MiXed1";
+      CHECK(::_strlwr_s(narrow, 8) == 0 && strcmp(narrow, "mixed1") == 0, L"_strlwr_s");
+      CHECK(::_strupr_s(narrow, 8) == 0 && strcmp(narrow, "MIXED1") == 0, L"_strupr_s");
+      CHECK(::_wcslwr_s(wide, 8) == 0 && wcscmp(wide, L"mixed1") == 0, L"_wcslwr_s");
+      CHECK(::_wcsupr_s(wide, 8) == 0 && wcscmp(wide, L"MIXED1") == 0, L"_wcsupr_s");
+    }
+    {
+      char narrow[72];
+      wchar_t wide[72];
+      CHECK(::_itoa_s(-1234, narrow, 72, 10) == 0 && strcmp(narrow, "-1234") == 0, L"_itoa_s");
+      CHECK(::_itoa_s(-1, narrow, 72, 16) == 0 && strcmp(narrow, "ffffffff") == 0,
+            L"_itoa_s in base 16 gave \"" << narrow << L"\"");
+      CHECK(::_ltoa_s(-2147483647L - 1, narrow, 72, 10) == 0 && strcmp(narrow, "-2147483648") == 0,
+            L"_ltoa_s of the smallest long");
+      CHECK(::_ultoa_s(4294967295UL, narrow, 72, 36) == 0 && strcmp(narrow, "1z141z3") == 0,
+            L"_ultoa_s in base 36 gave \"" << narrow << L"\"");
+      CHECK(::_i64toa_s(-9223372036854775807LL - 1, narrow, 72, 10) == 0 &&
+                strcmp(narrow, "-9223372036854775808") == 0,
+            L"_i64toa_s of the smallest value");
+      CHECK(::_ui64toa_s(18446744073709551615ULL, narrow, 72, 2) == 0 && strlen(narrow) == 64,
+            L"_ui64toa_s in base 2");
+      CHECK(::_itow_s(-1234, wide, 72, 10) == 0 && wcscmp(wide, L"-1234") == 0, L"_itow_s");
+      CHECK(::_ltow_s(255, wide, 72, 16) == 0 && wcscmp(wide, L"ff") == 0, L"_ltow_s");
+      CHECK(::_ultow_s(0, wide, 72, 10) == 0 && wcscmp(wide, L"0") == 0, L"_ultow_s of zero");
+      CHECK(::_i64tow_s(-5, wide, 72, 10) == 0 && wcscmp(wide, L"-5") == 0, L"_i64tow_s");
+      CHECK(::_ui64tow_s(18446744073709551615ULL, wide, 72, 16) == 0 &&
+                wcscmp(wide, L"ffffffffffffffff") == 0,
+            L"_ui64tow_s");
+    }
+    {
+      char narrow[8]   = "#######";
+      wchar_t wide[8]  = L"#######";
+      const int fitted = ::_snprintf_s(narrow, 8, _TRUNCATE, "%d-%s", 42, "ok");
+      CHECK(fitted == 5 && strcmp(narrow, "42-ok") == 0, L"_snprintf_s returned " << fitted);
+      // Cut to what fits, which is not an error when it was asked for.
+      const int cut = ::_snprintf_s(narrow, 8, _TRUNCATE, "%s", "0123456789");
+      CHECK(cut == -1 && strcmp(narrow, "0123456") == 0,
+            L"_snprintf_s with _TRUNCATE returned " << cut << L" and gave \"" << narrow << L"\"");
+      // A count smaller than the buffer cuts there.
+      const int counted = ::_snprintf_s(narrow, 8, 3, "%s", "0123456789");
+      CHECK(counted == -1 && strcmp(narrow, "012") == 0, L"_snprintf_s with a count of 3 returned "
+                                                             << counted << L" and gave \"" << narrow
+                                                             << L"\"");
+      const int wide_fitted = ::_snwprintf_s(wide, 8, _TRUNCATE, L"%d-%s", 42, L"ok");
+      CHECK(wide_fitted == 5 && wcscmp(wide, L"42-ok") == 0,
+            L"_snwprintf_s returned " << wide_fitted);
+      const int wide_cut = ::_snwprintf_s(wide, 8, _TRUNCATE, L"%s", L"0123456789");
+      CHECK(wide_cut == -1 && wcscmp(wide, L"0123456") == 0,
+            L"_snwprintf_s with _TRUNCATE returned " << wide_cut);
+    }
+    {
+      wchar_t path[MAX_PATH] = {};
+      HANDLE made            = MakeTempFile(path, 0, 0);
+      if (made != INVALID_HANDLE_VALUE) {
+        ::CloseHandle(made);
+        FILE* file = nullptr;
+        CHECK(::_wfopen_s(&file, path, L"w") == 0 && file != nullptr, L"_wfopen_s for writing");
+        if (file) {
+          // Open for writing is open for nobody else. Wine's msvcrt.dll lets
+          // the second one in.
+          if (!IsRunningOnWine()) {
+            FILE* second = nullptr;
+            CHECK(::_wfopen_s(&second, path, L"r") != 0 && second == nullptr,
+                  L"_wfopen_s opened a file that is open for writing");
+            if (second) {
+              fclose(second);
+            }
+          }
+          fputs("x", file);
+          fclose(file);
+        }
+        char narrow_path[MAX_PATH] = {};
+        size_t converted           = 0;
+        CHECK(::wcstombs_s(&converted, narrow_path, MAX_PATH, path, _TRUNCATE) == 0 &&
+                  converted == strlen(narrow_path) + 1,
+              L"wcstombs_s reported " << converted << L" characters");
+        file = nullptr;
+        CHECK(::fopen_s(&file, narrow_path, "r") == 0 && file != nullptr, L"fopen_s for reading");
+        if (file) {
+          // Open for reading may be read by others.
+          FILE* second = nullptr;
+          CHECK(::fopen_s(&second, narrow_path, "r") == 0 && second != nullptr,
+                L"fopen_s could not open for reading a file that is open for reading");
+          if (second) {
+            fclose(second);
+          }
+          fclose(file);
+        }
+        file = nullptr;
+        CHECK(::fopen_s(&file, "ww-no-such-dir\\ww-no-such-file", "r") == ENOENT && file == nullptr,
+              L"fopen_s of a file that is not there");
+        ::DeleteFileW(path);
+      }
+    }
+    {
+      wchar_t wide[8]  = L"#######";
+      char narrow[8]   = "#######";
+      size_t converted = 0;
+      CHECK(::mbstowcs_s(&converted, wide, 8, "abc", _TRUNCATE) == 0 && converted == 4 &&
+                wcscmp(wide, L"abc") == 0,
+            L"mbstowcs_s reported " << converted);
+      CHECK(::mbstowcs_s(&converted, wide, 4, "abcdef", _TRUNCATE) == STRUNCATE && converted == 4 &&
+                wcscmp(wide, L"abc") == 0,
+            L"mbstowcs_s with _TRUNCATE reported " << converted);
+      CHECK(::mbstowcs_s(&converted, nullptr, 0, "abcdef", 0) == 0 && converted == 7,
+            L"mbstowcs_s asked for the size reported " << converted);
+      CHECK(::wcstombs_s(&converted, narrow, 8, L"abc", _TRUNCATE) == 0 && converted == 4 &&
+                strcmp(narrow, "abc") == 0,
+            L"wcstombs_s reported " << converted);
+    }
+  }
+
+  // For qsort_s and bsearch_s: ints in order, counting through the context
+  // pointer how often it was asked, which shows the pointer arrived.
+  int __cdecl CompareIntsCounting(void* context, const void* a, const void* b) {
+    ++*static_cast<int*>(context);
+    const int left = *static_cast<const int*>(a), right = *static_cast<const int*>(b);
+    return left < right ? -1 : left > right ? 1 : 0;
+  }
+
+  // The first line of a file, without its line ending.
+  std::string FirstLineOf(const wchar_t* path) {
+    char line[64] = {};
+    if (FILE* file = _wfopen(path, L"r")) {
+      if (!fgets(line, sizeof(line), file)) {
+        line[0] = 0;
+      }
+      fclose(file);
+    }
+    line[strcspn(line, "\r\n")] = 0;
+    return line;
+  }
+
+  // The third batch, by the names a program writes. printf_s and wprintf_s
+  // themselves are left alone: they are fprintf_s and fwprintf_s to stdout,
+  // which this test does not write to.
+  void TestCrtSecureStreams() {
+    std::wcout << L"  msvcrt.dll secure functions: streams, the environment, sorting" << std::endl;
+    {
+      wchar_t path[MAX_PATH] = {};
+      HANDLE made            = MakeTempFile(path, 0, 0);
+      if (made != INVALID_HANDLE_VALUE) {
+        ::CloseHandle(made);
+        if (FILE* file = _wfopen(path, L"w")) {
+          const int written = ::fprintf_s(file, "%d-%s\n", 42, "ok");
+          fclose(file);
+          CHECK(written == 6 && FirstLineOf(path) == "42-ok", L"fprintf_s returned " << written);
+        }
+        if (FILE* file = _wfopen(path, L"w")) {
+          const int written = ::fwprintf_s(file, L"%d-%s\n", 43, L"ok");
+          fclose(file);
+          CHECK(written == 6 && FirstLineOf(path) == "43-ok", L"fwprintf_s returned " << written);
+        }
+
+        // A stream moved from one file to another.
+        wchar_t other[MAX_PATH] = {};
+        HANDLE second           = MakeTempFile(other, 0, 0);
+        if (second != INVALID_HANDLE_VALUE) {
+          ::CloseHandle(second);
+          if (FILE* file = _wfopen(path, L"w")) {
+            FILE* moved = nullptr;
+            CHECK(::_wfreopen_s(&moved, other, L"w", file) == 0 && moved != nullptr,
+                  L"_wfreopen_s");
+            if (moved) {
+              fputs("moved\n", moved);
+              fclose(moved);
+            } else {
+              fclose(file);
+            }
+            CHECK(FirstLineOf(other) == "moved", L"_wfreopen_s did not move the stream");
+          }
+          ::DeleteFileW(other);
+        }
+        ::DeleteFileW(path);
+      }
+    }
+    {
+      const auto format = [](char* dest, size_t size, size_t count, const char* text, ...) {
+        va_list arguments;
+        va_start(arguments, text);
+        const int result = ::vsnprintf_s(dest, size, count, text, arguments);
+        va_end(arguments);
+        return result;
+      };
+      char text[8] = "#######";
+      CHECK(format(text, 8, _TRUNCATE, "%s", "0123456789") == -1 && strcmp(text, "0123456") == 0,
+            L"vsnprintf_s with _TRUNCATE gave \"" << text << L"\"");
+    }
+    {
+      CHECK(::_putenv_s("WW_TEST_VARIABLE", "value one") == 0, L"_putenv_s");
+      wchar_t value[32] = L"###";
+      size_t needed     = 0;
+      CHECK(::_wgetenv_s(&needed, value, 32, L"WW_TEST_VARIABLE") == 0 && needed == 10 &&
+                wcscmp(value, L"value one") == 0,
+            L"_wgetenv_s reported " << needed << L" and gave \"" << Printable(value) << L"\"");
+      // The size alone. What comes back with it has differed between
+      // runtimes, zero or ERANGE, so only the size is held to.
+      needed = 0;
+      ::_wgetenv_s(&needed, nullptr, 0, L"WW_TEST_VARIABLE");
+      CHECK(needed == 10, L"_wgetenv_s asked for the size reported " << needed);
+      CHECK(::_wputenv_s(L"WW_TEST_VARIABLE", L"") == 0, L"_wputenv_s");
+      needed = 99;
+      CHECK(::_wgetenv_s(&needed, value, 32, L"WW_TEST_VARIABLE") == 0 && needed == 0 &&
+                value[0] == 0,
+            L"_wgetenv_s of a variable that was removed reported " << needed);
+    }
+    {
+      int values[]        = {9, 3, 7, 3, 1, 8, 2, 6, 5, 4, 0};
+      const size_t kCount = sizeof(values) / sizeof(values[0]);
+      int asked           = 0;
+      ::qsort_s(values, kCount, sizeof(int), CompareIntsCounting, &asked);
+      bool sorted = asked > 0;
+      for (size_t i = 1; i < kCount; ++i) {
+        sorted = sorted && values[i - 1] <= values[i];
+      }
+      CHECK(sorted, L"qsort_s left the array out of order, or never used the context");
+      asked           = 0;
+      const int seven = 7, absent = 10;
+      const void* found =
+          ::bsearch_s(&seven, values, kCount, sizeof(int), CompareIntsCounting, &asked);
+      CHECK(found != nullptr && *static_cast<const int*>(found) == 7 && asked > 0, L"bsearch_s");
+      CHECK(
+          ::bsearch_s(&absent, values, kCount, sizeof(int), CompareIntsCounting, &asked) == nullptr,
+          L"bsearch_s found a value that is not there");
+    }
+  }
+
  #if defined(WINWRAP_STATIC)
 
   // An export of msvcrt.dll, or nullptr. For the functions the real runtime
@@ -5183,6 +5443,792 @@ namespace {
     }
   }
 
+  // The second batch of fallbacks: first on the corners, which a fallback
+  // returns from where the real function would call the handler, and then
+  // beside msvcrt.dll's own on a Windows that has them.
+  void TestCrtSecureMoreFallbacks() {
+    std::wcout << L"  msvcrt.dll secure functions: paths, numbers, formatting, files, the "
+               << L"fallbacks" << std::endl;
+    namespace fallback = ::winwrap::crt_fallback;
+
+    {
+      char text[8] = "#######";
+      CHECK(fallback::_itoa_s(12345, text, 5, 10) == ERANGE && text[0] == 0,
+            L"_itoa_s fallback: digits that leave no room for the terminator");
+      CHECK(fallback::_itoa_s(1234, text, 5, 10) == 0 && strcmp(text, "1234") == 0,
+            L"_itoa_s fallback: digits that exactly fit");
+      CHECK(fallback::_itoa_s(-1, text, 2, 10) == ERANGE, L"_itoa_s fallback: no room for a sign");
+      CHECK(
+          fallback::_itoa_s(1, text, 8, 1) == EINVAL && fallback::_itoa_s(1, text, 8, 37) == EINVAL,
+          L"_itoa_s fallback: a base outside 2 to 36");
+      CHECK(fallback::_itoa_s(1, nullptr, 8, 10) == EINVAL &&
+                fallback::_itoa_s(1, text, 0, 10) == EINVAL,
+            L"_itoa_s fallback: no buffer");
+      CHECK(fallback::_itoa_s(-255, text, 8, 10) == 0 && strcmp(text, "-255") == 0,
+            L"_itoa_s fallback: a negative number in base ten");
+      char wide_enough[40];
+      CHECK(
+          fallback::_itoa_s(-255, wide_enough, 40, 16) == 0 && strcmp(wide_enough, "ffffff01") == 0,
+          L"_itoa_s fallback: a negative number in base 16 gave \"" << wide_enough << L"\"");
+      CHECK(fallback::_i64toa_s(-255, wide_enough, 40, 16) == 0 &&
+                strcmp(wide_enough, "ffffffffffffff01") == 0,
+            L"_i64toa_s fallback: a negative number in base 16 gave \"" << wide_enough << L"\"");
+    }
+    {
+      char path[16];
+      CHECK(fallback::_makepath_s(path, 16, "cd", "dir", "name", "e") == 0 &&
+                strcmp(path, "c:dir\\name.e") == 0,
+            L"_makepath_s fallback gave \"" << path << L"\"");
+      CHECK(
+          fallback::_makepath_s(path, 16, nullptr, nullptr, nullptr, nullptr) == 0 && path[0] == 0,
+          L"_makepath_s fallback: no pieces at all");
+      CHECK(fallback::_makepath_s(path, 16, "", "dir\\", "", ".e") == 0 &&
+                strcmp(path, "dir\\.e") == 0,
+            L"_makepath_s fallback: a slash and a dot already there gave \"" << path << L"\"");
+      strcpy(path, "###");
+      CHECK(fallback::_makepath_s(path, 8, "c", "dir", "name", "e") == ERANGE && path[0] == 0,
+            L"_makepath_s fallback: a path that does not fit");
+      CHECK(fallback::_makepath_s(path, 13, "c", "dir", "name", "e") == 0,
+            L"_makepath_s fallback: a path that exactly fits");
+      CHECK(fallback::_makepath_s(path, 12, "c", "dir", "name", "e") == ERANGE,
+            L"_makepath_s fallback: a path one character too long");
+    }
+    {
+      char drive[4], dir[16], fname[16], ext[8];
+      CHECK(fallback::_splitpath_s("C:\\a.b\\c.d.e", drive, 4, dir, 16, fname, 16, ext, 8) == 0 &&
+                strcmp(drive, "C:") == 0 && strcmp(dir, "\\a.b\\") == 0 &&
+                strcmp(fname, "c.d") == 0 && strcmp(ext, ".e") == 0,
+            L"_splitpath_s fallback");
+      CHECK(fallback::_splitpath_s("C:\\dir\\file.txt", drive, 4, dir, 4, fname, 16, ext, 8) ==
+                    ERANGE &&
+                drive[0] == 0 && fname[0] == 0,
+            L"_splitpath_s fallback: a directory that does not fit empties every piece");
+    }
+    {
+      char* context = nullptr;
+      errno         = 0;
+      CHECK(fallback::strtok_s(nullptr, ",", &context) == nullptr && errno == EINVAL,
+            L"strtok_s fallback: nothing to continue from");
+      char text[] = ",,,";
+      CHECK(fallback::strtok_s(text, ",", &context) == nullptr,
+            L"strtok_s fallback: only delimiters");
+      char whole[]      = "abc";
+      const char* token = fallback::strtok_s(whole, ",", &context);
+      CHECK(token && strcmp(token, "abc") == 0 &&
+                fallback::strtok_s(nullptr, ",", &context) == nullptr,
+            L"strtok_s fallback: no delimiter in the string");
+    }
+    {
+      char unterminated[4] = {'A', 'B', 'C', 'D'};
+      CHECK(fallback::_strlwr_s(unterminated, 4) == EINVAL && unterminated[0] == 0,
+            L"_strlwr_s fallback: a string that does not end inside its size");
+      CHECK(fallback::_strupr_s(nullptr, 4) == EINVAL, L"_strupr_s fallback: null");
+    }
+    {
+      const auto format = [](char* dest, size_t size, size_t count, const char* text, ...) {
+        va_list arguments;
+        va_start(arguments, text);
+        const int result =
+            ::winwrap::crt_fallback::_vsnprintf_s(dest, size, count, text, arguments);
+        va_end(arguments);
+        return result;
+      };
+      char text[8] = "#######";
+      errno        = 0;
+      CHECK(format(text, 8, 8, "%s", "0123456789") == -1 && text[0] == 0 && errno == ERANGE,
+            L"_vsnprintf_s fallback: output that does not fit should be -1, ERANGE and an empty "
+            L"buffer");
+      CHECK(format(text, 8, 7, "%s", "0123456789") == -1 && strcmp(text, "0123456") == 0,
+            L"_vsnprintf_s fallback: a count of one less than the buffer cuts there");
+      CHECK(format(text, 8, 8, "%s", "0123456") == 7 && strcmp(text, "0123456") == 0,
+            L"_vsnprintf_s fallback: output that exactly fits");
+      CHECK(format(text, 8, 3, "%s", "012") == 3 && strcmp(text, "012") == 0,
+            L"_vsnprintf_s fallback: output of exactly the count");
+      CHECK(format(nullptr, 0, 0, "%s", "x") == 0, L"_vsnprintf_s fallback: nothing to nowhere");
+      CHECK(format(text, 8, 8, nullptr) == -1, L"_vsnprintf_s fallback: null format");
+    }
+    {
+      FILE* file = reinterpret_cast<FILE*>(1);
+      CHECK(fallback::fopen_s(&file, nullptr, "r") == EINVAL && file == nullptr,
+            L"fopen_s fallback: null name");
+      CHECK(fallback::fopen_s(nullptr, "x", "r") == EINVAL, L"fopen_s fallback: nowhere to put it");
+    }
+    {
+      wchar_t wide[4]  = L"###";
+      size_t converted = 99;
+      CHECK(fallback::mbstowcs_s(&converted, wide, 4, "abcdef", 6) == ERANGE && wide[0] == 0 &&
+                converted == 0,
+            L"mbstowcs_s fallback: a string that does not fit");
+      CHECK(fallback::mbstowcs_s(&converted, wide, 4, "abcdef", 3) == 0 && converted == 4 &&
+                wcscmp(wide, L"abc") == 0,
+            L"mbstowcs_s fallback: a count that exactly fits reported " << converted);
+      CHECK(fallback::mbstowcs_s(&converted, wide, 0, "a", 1) == EINVAL &&
+                fallback::mbstowcs_s(&converted, nullptr, 4, "a", 1) == EINVAL,
+            L"mbstowcs_s fallback: a buffer without a size, and a size without a buffer");
+      char narrow[4] = "###";
+      CHECK(fallback::wcstombs_s(&converted, narrow, 4, L"abcdef", _TRUNCATE) == STRUNCATE &&
+                converted == 4 && strcmp(narrow, "abc") == 0,
+            L"wcstombs_s fallback: _TRUNCATE reported " << converted);
+    }
+
+    // The sharing the fallback asks for itself, which the system's function
+    // is not there to show on XP.
+    {
+      wchar_t path[MAX_PATH] = {};
+      HANDLE made            = MakeTempFile(path, 0, 0);
+      if (made != INVALID_HANDLE_VALUE) {
+        ::CloseHandle(made);
+        FILE* writer = nullptr;
+        FILE* second = nullptr;
+        CHECK(fallback::_wfopen_s(&writer, path, L"r+") == 0 && writer != nullptr,
+              L"_wfopen_s fallback: could not open for update");
+        CHECK(fallback::_wfopen_s(&second, path, L"r") != 0 && second == nullptr,
+              L"_wfopen_s fallback: opened a file that is open for update");
+        if (second) {
+          fclose(second);
+        }
+        if (writer) {
+          fclose(writer);
+        }
+        FILE* reader = nullptr;
+        second       = nullptr;
+        CHECK(fallback::_wfopen_s(&reader, path, L"r") == 0 &&
+                  fallback::_wfopen_s(&second, path, L"rb") == 0,
+              L"_wfopen_s fallback: two readers of one file");
+        writer = nullptr;
+        CHECK(fallback::_wfopen_s(&writer, path, L"a") != 0 && writer == nullptr,
+              L"_wfopen_s fallback: opened for writing a file that is being read");
+        for (FILE* file : {reader, second, writer}) {
+          if (file) {
+            fclose(file);
+          }
+        }
+        ::DeleteFileW(path);
+      }
+    }
+
+    // --- Beside msvcrt.dll's own -------------------------------------------
+    //
+    // Only calls the real function returns from by itself: an error case
+    // would end the test, there being no handler to install in msvcrt.dll.
+    // Not on Wine, as for the first batch.
+    if (IsRunningOnWine()) {
+      std::wcout << L"    Not compared with msvcrt.dll: this one is Wine's" << std::endl;
+      return;
+    }
+    {
+      using ToNarrow         = errno_t(__cdecl*)(long long, char*, size_t, int);
+      using IntToNarrow      = errno_t(__cdecl*)(int, char*, size_t, int);
+      const auto real_itoa   = MsvcrtExport<IntToNarrow>("_itoa_s");
+      const auto real_i64toa = MsvcrtExport<ToNarrow>("_i64toa_s");
+      if (real_itoa && real_i64toa) {
+        const long long kValues[] = {0,
+                                     1,
+                                     -1,
+                                     9,
+                                     10,
+                                     35,
+                                     36,
+                                     255,
+                                     -255,
+                                     2147483647LL,
+                                     -2147483647LL - 1,
+                                     9223372036854775807LL,
+                                     -9223372036854775807LL - 1};
+        int compared = 0, different = 0;
+        for (const long long value : kValues) {
+          for (int radix = 2; radix <= 36; ++radix) {
+            for (const size_t size : {size_t{2}, size_t{9}, size_t{12}, size_t{34}, size_t{70}}) {
+              char ours[72] = {}, theirs[72] = {};
+              if (fallback::_i64toa_s(value, ours, size, radix) == 0) {
+                ++compared;
+                if (real_i64toa(value, theirs, size, radix) != 0 || strcmp(ours, theirs) != 0) {
+                  ++different;
+                }
+              }
+              const int small = static_cast<int>(value);
+              if (fallback::_itoa_s(small, ours, size, radix) == 0) {
+                ++compared;
+                if (real_itoa(small, theirs, size, radix) != 0 || strcmp(ours, theirs) != 0) {
+                  ++different;
+                }
+              }
+            }
+          }
+        }
+        CHECK(different == 0, L"_itoa_s and _i64toa_s differ from msvcrt.dll's");
+        std::wcout << L"    _itoa_s, _i64toa_s: " << compared
+                   << L" cases compared with msvcrt.dll, " << different << L" different"
+                   << std::endl;
+      } else {
+        std::wcout << L"    _itoa_s: not in this msvcrt.dll, nothing to compare with" << std::endl;
+      }
+    }
+    {
+      using MakeFn =
+          errno_t(__cdecl*)(char*, size_t, const char*, const char*, const char*, const char*);
+      if (const auto real_make = MsvcrtExport<MakeFn>("_makepath_s")) {
+        const char* const kDrives[] = {nullptr, "", "c", "c:", "cd"};
+        const char* const kDirs[]   = {nullptr, "", "dir", "dir\\", "dir/", "\\a\\b"};
+        const char* const kNames[]  = {nullptr, "", "name", "na.me"};
+        const char* const kExts[]   = {nullptr, "", "e", ".e", ".tar.gz"};
+        int compared = 0, different = 0;
+        for (const char* drive : kDrives) {
+          for (const char* dir : kDirs) {
+            for (const char* name : kNames) {
+              for (const char* ext : kExts) {
+                for (const size_t size :
+                     {size_t{1}, size_t{4}, size_t{9}, size_t{14}, size_t{40}}) {
+                  char ours[40] = {}, theirs[40] = {};
+                  if (fallback::_makepath_s(ours, size, drive, dir, name, ext) != 0) {
+                    continue;
+                  }
+                  ++compared;
+                  if (real_make(theirs, size, drive, dir, name, ext) != 0 ||
+                      strcmp(ours, theirs) != 0) {
+                    if (++different <= 3) {
+                      CHECK(false, L"_makepath_s into " << size << L": msvcrt.dll gave \"" << theirs
+                                                        << L"\", the fallback \"" << ours << L"\"");
+                    } else {
+                      ++g_failures;
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        std::wcout << L"    _makepath_s: " << compared << L" cases compared with msvcrt.dll, "
+                   << different << L" different" << std::endl;
+      } else {
+        std::wcout << L"    _makepath_s: not in this msvcrt.dll, nothing to compare with"
+                   << std::endl;
+      }
+    }
+    {
+      using FormatFn = int(__cdecl*)(char*, size_t, size_t, const char*, ...);
+      if (const auto real_format = MsvcrtExport<FormatFn>("_snprintf_s")) {
+        const auto ours_format = [](char* dest, size_t size, size_t count, const char* text, ...) {
+          va_list arguments;
+          va_start(arguments, text);
+          const int result =
+              ::winwrap::crt_fallback::_vsnprintf_s(dest, size, count, text, arguments);
+          va_end(arguments);
+          return result;
+        };
+        const size_t kCounts[] = {0, 1, 3, 4, 5, 7, 8, 40, _TRUNCATE};
+        int compared = 0, skipped = 0, different = 0;
+        for (const char* text : {"", "a", "abc", "abcd", "abcdefg", "abcdefgh", "abcdefghijkl"}) {
+          for (const size_t size : {size_t{1}, size_t{4}, size_t{5}, size_t{8}, size_t{16}}) {
+            for (const size_t count : kCounts) {
+              char ours[16], theirs[16];
+              memset(ours, '#', sizeof(ours));
+              memset(theirs, '#', sizeof(theirs));
+              errno          = 0;
+              const int mine = ours_format(ours, size, count, "%s", text);
+              if (mine == -1 && errno == ERANGE) {
+                ++skipped;
+                continue;
+              }
+              ++compared;
+              const int real = real_format(theirs, size, count, "%s", text);
+              if (mine != real || !SameString(ours, theirs, 16)) {
+                if (++different <= 3) {
+                  CHECK(false, L"_snprintf_s of \""
+                                   << text << L"\" into " << size << L" with a count of " << count
+                                   << L": msvcrt.dll gave " << real << L", the fallback " << mine);
+                } else {
+                  ++g_failures;
+                }
+              }
+            }
+          }
+        }
+        std::wcout << L"    _snprintf_s: " << compared << L" cases compared with msvcrt.dll, "
+                   << different << L" different (" << skipped << L" error cases not tried)"
+                   << std::endl;
+      } else {
+        std::wcout << L"    _snprintf_s: not in this msvcrt.dll, nothing to compare with"
+                   << std::endl;
+      }
+    }
+    {
+      using ConvertFn = errno_t(__cdecl*)(size_t*, wchar_t*, size_t, const char*, size_t);
+      if (const auto real_convert = MsvcrtExport<ConvertFn>("mbstowcs_s")) {
+        const size_t kCounts[] = {0, 1, 3, 4, 7, 40, _TRUNCATE};
+        int compared = 0, skipped = 0, different = 0;
+        for (const char* text : {"", "a", "abc", "abcd", "abcdefgh"}) {
+          for (const size_t size : {size_t{0}, size_t{1}, size_t{4}, size_t{5}, size_t{16}}) {
+            for (const size_t count : kCounts) {
+              wchar_t ours[16], theirs[16];
+              for (int i = 0; i < 16; ++i) {
+                ours[i] = theirs[i] = L'#';
+              }
+              size_t ours_count = 99, their_count = 99;
+              const errno_t mine =
+                  fallback::mbstowcs_s(&ours_count, size ? ours : nullptr, size, text, count);
+              if (mine != 0 && mine != STRUNCATE) {
+                ++skipped;
+                continue;
+              }
+              ++compared;
+              const errno_t real =
+                  real_convert(&their_count, size ? theirs : nullptr, size, text, count);
+              if (mine != real || ours_count != their_count ||
+                  (size && !SameString(ours, theirs, 16))) {
+                if (++different <= 3) {
+                  CHECK(false, L"mbstowcs_s of \""
+                                   << text << L"\" into " << size << L" with a count of " << count
+                                   << L": msvcrt.dll gave " << real << L" and " << their_count
+                                   << L", the fallback " << mine << L" and " << ours_count);
+                } else {
+                  ++g_failures;
+                }
+              }
+            }
+          }
+        }
+        std::wcout << L"    mbstowcs_s: " << compared << L" cases compared with msvcrt.dll, "
+                   << different << L" different (" << skipped << L" error cases not tried)"
+                   << std::endl;
+      } else {
+        std::wcout << L"    mbstowcs_s: not in this msvcrt.dll, nothing to compare with"
+                   << std::endl;
+      }
+    }
+  }
+
+  // The third batch of fallbacks.
+  void TestCrtSecureStreamsFallbacks() {
+    std::wcout << L"  msvcrt.dll secure functions: streams, the environment, sorting, the "
+               << L"fallbacks" << std::endl;
+    namespace fallback = ::winwrap::crt_fallback;
+    {
+      const auto print = [](FILE* stream, const char* text, ...) {
+        va_list arguments;
+        va_start(arguments, text);
+        const int result = ::winwrap::crt_fallback::vfprintf_s(stream, text, arguments);
+        va_end(arguments);
+        return result;
+      };
+      const auto wide_print = [](FILE* stream, const wchar_t* text, ...) {
+        va_list arguments;
+        va_start(arguments, text);
+        const int result = ::winwrap::crt_fallback::vfwprintf_s(stream, text, arguments);
+        va_end(arguments);
+        return result;
+      };
+      errno = 0;
+      CHECK(print(nullptr, "x") == -1 && errno == EINVAL, L"vfprintf_s fallback: no stream");
+      wchar_t path[MAX_PATH] = {};
+      HANDLE made            = MakeTempFile(path, 0, 0);
+      if (made != INVALID_HANDLE_VALUE) {
+        ::CloseHandle(made);
+        if (FILE* file = _wfopen(path, L"w")) {
+          CHECK(print(file, nullptr) == -1, L"vfprintf_s fallback: no format");
+          // The runtime's own reading of a format: %I64d is its, and %s in a
+          // wide format is a wide string.
+          const int narrow = print(file, "%I64d-%s\n", 5000000000LL, "ok");
+          fclose(file);
+          CHECK(narrow == 14 && FirstLineOf(path) == "5000000000-ok",
+                L"vfprintf_s fallback returned " << narrow);
+        }
+        if (FILE* file = _wfopen(path, L"w")) {
+          const int wide = wide_print(file, L"%s-%d\n", L"wide", 7);
+          fclose(file);
+          CHECK(wide == 7 && FirstLineOf(path) == "wide-7",
+                L"vfwprintf_s fallback returned " << wide);
+        }
+        FILE* moved = reinterpret_cast<FILE*>(1);
+        CHECK(fallback::freopen_s(&moved, "x", "w", nullptr) == EINVAL && moved == nullptr,
+              L"freopen_s fallback: no stream to reopen");
+        ::DeleteFileW(path);
+      }
+    }
+    {
+      CHECK(fallback::_putenv_s("WW_TEST_FALLBACK", "abc") == 0, L"_putenv_s fallback");
+      wchar_t value[8] = L"###";
+      size_t needed    = 0;
+      CHECK(fallback::_wgetenv_s(&needed, value, 8, L"WW_TEST_FALLBACK") == 0 && needed == 4 &&
+                wcscmp(value, L"abc") == 0,
+            L"_wgetenv_s fallback reported " << needed);
+      CHECK(fallback::_wgetenv_s(&needed, value, 3, L"WW_TEST_FALLBACK") == ERANGE && needed == 4 &&
+                value[0] == 0,
+            L"_wgetenv_s fallback: a buffer too small should be ERANGE and say what it takes");
+      needed = 0;
+      CHECK(fallback::_wgetenv_s(&needed, nullptr, 0, L"WW_TEST_FALLBACK") == 0 && needed == 4,
+            L"_wgetenv_s fallback: asked for the size alone reported " << needed);
+      CHECK(
+          fallback::_wgetenv_s(&needed, value, 8, L"WW_TEST_NO_SUCH_VARIABLE") == 0 && needed == 0,
+          L"_wgetenv_s fallback: a variable that is not there is not an error");
+      CHECK(fallback::_wgetenv_s(nullptr, value, 8, L"x") == EINVAL &&
+                fallback::_wgetenv_s(&needed, value, 0, L"x") == EINVAL,
+            L"_wgetenv_s fallback: nowhere to report to, and a buffer without a size");
+      CHECK(fallback::_wputenv_s(L"WW_TEST_FALLBACK", L"") == 0 &&
+                fallback::_wgetenv_s(&needed, value, 8, L"WW_TEST_FALLBACK") == 0 && needed == 0,
+            L"_wputenv_s fallback: an empty value removes the variable");
+      CHECK(fallback::_putenv_s(nullptr, "x") == EINVAL &&
+                fallback::_putenv_s("x", nullptr) == EINVAL &&
+                fallback::_putenv_s("", "x") == EINVAL,
+            L"_putenv_s fallback: no name, no value, an empty name");
+    }
+    {
+      // Every length from none to a few dozen, in a scrambled order with
+      // repeats, sorted and then searched for every value in and out of it.
+      int out_of_order = 0, not_found = 0, wrongly_found = 0;
+      for (int count = 0; count <= 40; ++count) {
+        int values[40];
+        for (int i = 0; i < count; ++i) {
+          values[i] = (i * 37 + 11) % 23 * 2;
+        }
+        int asked = 0;
+        fallback::qsort_s(values, static_cast<size_t>(count), sizeof(int), CompareIntsCounting,
+                          &asked);
+        for (int i = 1; i < count; ++i) {
+          if (values[i - 1] > values[i]) {
+            ++out_of_order;
+          }
+        }
+        for (int key = -1; key <= 47; ++key) {
+          bool present = false;
+          for (int i = 0; i < count; ++i) {
+            present = present || values[i] == key;
+          }
+          const void* found = fallback::bsearch_s(&key, values, static_cast<size_t>(count),
+                                                  sizeof(int), CompareIntsCounting, &asked);
+          if (present && (found == nullptr || *static_cast<const int*>(found) != key)) {
+            ++not_found;
+          }
+          if (!present && found != nullptr) {
+            ++wrongly_found;
+          }
+        }
+      }
+      CHECK(out_of_order == 0, L"qsort_s fallback left " << out_of_order << L" pairs out of order");
+      CHECK(not_found == 0 && wrongly_found == 0, L"bsearch_s fallback missed "
+                                                      << not_found << L" values and found "
+                                                      << wrongly_found << L" that were not there");
+      int value = 1, asked = 0;
+      errno = 0;
+      fallback::qsort_s(&value, 1, 0, CompareIntsCounting, &asked);
+      CHECK(errno == EINVAL, L"qsort_s fallback: elements of no size");
+      CHECK(fallback::bsearch_s(&value, &value, 1, sizeof(int), nullptr, &asked) == nullptr,
+            L"bsearch_s fallback: no comparison");
+    }
+
+    // --- Beside msvcrt.dll's own -------------------------------------------
+    //
+    // As for the first batch: where msvcrt.dll has the real functions, and
+    // not on Wine. The calls the real functions refuse are only made where a
+    // handler can be installed for them to return from.
+    if (IsRunningOnWine()) {
+      std::wcout << L"    Not compared with msvcrt.dll: this one is Wine's" << std::endl;
+      return;
+    }
+    using Handler =
+        void(__cdecl*)(const wchar_t*, const wchar_t*, const wchar_t*, unsigned int, uintptr_t);
+    const auto set_handler =
+        MsvcrtExport<Handler(__cdecl*)(Handler)>("_set_invalid_parameter_handler");
+    Handler previous = nullptr;
+    if (set_handler != nullptr) {
+      previous = set_handler(IgnoreInvalidParameter);
+    }
+    const bool errors_are_safe = set_handler != nullptr;
+    {
+      using GetFn = errno_t(__cdecl*)(size_t*, wchar_t*, size_t, const wchar_t*);
+      if (const auto real_get = MsvcrtExport<GetFn>("_wgetenv_s")) {
+        fallback::_putenv_s("WW_TEST_COMPARE", "abcdef");
+        int compared       = 0;
+        const auto compare = [&](const wchar_t* what, bool with_needed, bool with_dest, size_t size,
+                                 const wchar_t* name) {
+          wchar_t ours[16], theirs[16];
+          for (int i = 0; i < 16; ++i) {
+            ours[i] = theirs[i] = L'#';
+          }
+          size_t ours_needed = 99, their_needed = 99;
+          const errno_t mine = fallback::_wgetenv_s(with_needed ? &ours_needed : nullptr,
+                                                    with_dest ? ours : nullptr, size, name);
+          const errno_t real = real_get(with_needed ? &their_needed : nullptr,
+                                        with_dest ? theirs : nullptr, size, name);
+          ++compared;
+          CHECK(mine == real && ours_needed == their_needed && SameString(ours, theirs, 16),
+                L"_wgetenv_s, " << what << L": msvcrt.dll gave " << real << L" and " << their_needed
+                                << L" and left '" << theirs[0] << L"' first, the fallback " << mine
+                                << L" and " << ours_needed << L" and '" << ours[0] << L"'");
+        };
+        const wchar_t* const kName = L"WW_TEST_COMPARE";
+        compare(L"room to spare", true, true, 16, kName);
+        compare(L"exactly enough room", true, true, 7, kName);
+        compare(L"one short", true, true, 6, kName);
+        compare(L"a buffer of 3", true, true, 3, kName);
+        compare(L"a buffer of 1", true, true, 1, kName);
+        compare(L"asked for the size alone", true, false, 0, kName);
+        compare(L"no such variable", true, true, 16, L"WW_TEST_NO_SUCH_VARIABLE");
+        compare(L"no such variable, size alone", true, false, 0, L"WW_TEST_NO_SUCH_VARIABLE");
+        if (errors_are_safe) {
+          compare(L"nowhere to report the size", false, true, 16, kName);
+          compare(L"a size without a buffer", true, false, 4, kName);
+          compare(L"a buffer without a size", true, true, 0, kName);
+          compare(L"no name", true, true, 16, nullptr);
+        }
+        fallback::_putenv_s("WW_TEST_COMPARE", "");
+        std::wcout << L"    _wgetenv_s: " << compared << L" cases compared with msvcrt.dll"
+                   << (errors_are_safe ? L"" : L" (error cases not tried)") << std::endl;
+      } else {
+        std::wcout << L"    _wgetenv_s: not in this msvcrt.dll, nothing to compare with"
+                   << std::endl;
+      }
+    }
+    {
+      // Each sets a variable of its own, and the two are then read back: the
+      // return values and what became of the environment should both agree.
+      using PutFn              = errno_t(__cdecl*)(const char*, const char*);
+      using WidePutFn          = errno_t(__cdecl*)(const wchar_t*, const wchar_t*);
+      const auto real_put      = MsvcrtExport<PutFn>("_putenv_s");
+      const auto real_wide_put = MsvcrtExport<WidePutFn>("_wputenv_s");
+      if (real_put && real_wide_put) {
+        int compared       = 0;
+        const auto compare = [&](const wchar_t* what, auto ours_put, auto their_put, auto read,
+                                 const auto& ours_base, const auto& their_base, const auto& suffix,
+                                 const auto& value) {
+          const auto ours_name         = ours_base + suffix;
+          const auto their_name        = their_base + suffix;
+          const errno_t mine           = ours_put(ours_name.c_str(), value.c_str());
+          const errno_t real           = their_put(their_name.c_str(), value.c_str());
+          const auto* const ours_now   = read(ours_base.c_str());
+          const auto* const theirs_now = read(their_base.c_str());
+          const bool same_state =
+              (ours_now == nullptr) == (theirs_now == nullptr) &&
+              (ours_now == nullptr || std::decay_t<decltype(ours_base)>(ours_now) == theirs_now);
+          ++compared;
+          CHECK(mine == real && same_state,
+                what << L": msvcrt.dll gave " << real << L", the fallback " << mine
+                     << (same_state ? L"" : L", and the variables were left different"));
+        };
+        using S = std::string;
+        using W = std::wstring;
+        const S narrow_ours("WW_CMP_O"), narrow_theirs("WW_CMP_T");
+        const W wide_ours(L"WW_CMP_WO"), wide_theirs(L"WW_CMP_WT");
+        const auto narrow = [&](const wchar_t* what, const char* suffix, const char* value) {
+          compare(what, fallback::_putenv_s, real_put, ::getenv, narrow_ours, narrow_theirs,
+                  S(suffix), S(value));
+        };
+        const auto wide = [&](const wchar_t* what, const wchar_t* suffix, const wchar_t* value) {
+          compare(what, fallback::_wputenv_s, real_wide_put, ::_wgetenv, wide_ours, wide_theirs,
+                  W(suffix), W(value));
+        };
+        narrow(L"_putenv_s, a new variable", "", "abc");
+        narrow(L"_putenv_s, a new value", "", "defgh");
+        narrow(L"_putenv_s, a value with an equals sign", "", "a=b");
+        narrow(L"_putenv_s, an empty value", "", "");
+        narrow(L"_putenv_s, an empty value for a variable that is not there", "", "");
+        narrow(L"_putenv_s, a name with an equals sign", "=Q", "x");
+        narrow(L"_putenv_s, removing it again", "", "");
+        wide(L"_wputenv_s, a new variable", L"", L"abc");
+        wide(L"_wputenv_s, a new value", L"", L"defgh");
+        wide(L"_wputenv_s, an empty value", L"", L"");
+        wide(L"_wputenv_s, a name with an equals sign", L"=Q", L"x");
+        wide(L"_wputenv_s, removing it again", L"", L"");
+        if (errors_are_safe) {
+          const auto codes = [&](const wchar_t* what, const char* name, const char* value) {
+            const errno_t mine = fallback::_putenv_s(name, value);
+            const errno_t real = real_put(name, value);
+            ++compared;
+            CHECK(mine == real, L"_putenv_s, " << what << L": msvcrt.dll gave " << real
+                                               << L", the fallback " << mine);
+          };
+          codes(L"no name", nullptr, "x");
+          codes(L"no value", "WW_CMP_O", nullptr);
+          codes(L"an empty name", "", "x");
+          codes(L"an empty name and value", "", "");
+        }
+        std::wcout << L"    _putenv_s, _wputenv_s: " << compared
+                   << L" cases compared with msvcrt.dll"
+                   << (errors_are_safe ? L"" : L" (error cases not tried)") << std::endl;
+      } else {
+        std::wcout << L"    _putenv_s: not in this msvcrt.dll, nothing to compare with"
+                   << std::endl;
+      }
+    }
+    {
+      using CompareFn = int(__cdecl*)(void*, const void*, const void*);
+      using SortFn    = void(__cdecl*)(void*, size_t, size_t, CompareFn, void*);
+      using SearchFn  = void*(__cdecl*)(const void*, const void*, size_t, size_t, CompareFn, void*);
+      const auto real_sort   = MsvcrtExport<SortFn>("qsort_s");
+      const auto real_search = MsvcrtExport<SearchFn>("bsearch_s");
+      if (real_sort && real_search) {
+        // Whole numbers: two that compare equal are the same bytes, so the
+        // sorted arrays must be identical whatever order equals were left in.
+        // The search is over runs of equal values, where which of them is
+        // found is the thing compared.
+        int sorted = 0, sorted_differently = 0, searched = 0, found_differently = 0;
+        for (int count = 0; count <= 40; ++count) {
+          for (const int modulus : {41, 23, 5, 1}) {
+            int ours[40], theirs[40];
+            for (int i = 0; i < count; ++i) {
+              ours[i] = theirs[i] = (i * 37 + 11) % modulus;
+            }
+            int asked = 0;
+            fallback::qsort_s(ours, static_cast<size_t>(count), sizeof(int), CompareIntsCounting,
+                              &asked);
+            real_sort(theirs, static_cast<size_t>(count), sizeof(int), CompareIntsCounting, &asked);
+            ++sorted;
+            if (count != 0 && memcmp(ours, theirs, static_cast<size_t>(count) * sizeof(int)) != 0) {
+              ++sorted_differently;
+              continue;
+            }
+            for (int key = -1; key <= modulus; ++key) {
+              const void* const mine = fallback::bsearch_s(
+                  &key, ours, static_cast<size_t>(count), sizeof(int), CompareIntsCounting, &asked);
+              const void* const real = real_search(&key, ours, static_cast<size_t>(count),
+                                                   sizeof(int), CompareIntsCounting, &asked);
+              ++searched;
+              if (mine != real) {
+                ++found_differently;
+              }
+            }
+          }
+        }
+        CHECK(sorted_differently == 0,
+              L"qsort_s: " << sorted_differently << L" arrays sorted differently by msvcrt.dll");
+        CHECK(found_differently == 0,
+              L"bsearch_s: " << found_differently
+                             << L" searches found a different element than msvcrt.dll's");
+        int key = 1, asked = 0;
+        CHECK(fallback::bsearch_s(&key, nullptr, 0, sizeof(int), CompareIntsCounting, &asked) ==
+                  real_search(&key, nullptr, 0, sizeof(int), CompareIntsCounting, &asked),
+              L"bsearch_s of no array differs from msvcrt.dll's");
+        if (errors_are_safe) {
+          int value             = 1;
+          const auto sort_errno = [&](bool real, void* base, size_t count, size_t width,
+                                      CompareFn compare) {
+            errno = 0;
+            if (real) {
+              real_sort(base, count, width, compare, &asked);
+            } else {
+              fallback::qsort_s(base, count, width, compare, &asked);
+            }
+            return errno;
+          };
+          const auto search_same = [&](const void* base, size_t count, size_t width,
+                                       CompareFn compare) {
+            errno              = 0;
+            const void* mine   = fallback::bsearch_s(&key, base, count, width, compare, &asked);
+            const int my_errno = errno;
+            errno              = 0;
+            const void* real   = real_search(&key, base, count, width, compare, &asked);
+            return mine == real && my_errno == errno;
+          };
+          CHECK(sort_errno(false, &value, 1, 0, CompareIntsCounting) ==
+                    sort_errno(true, &value, 1, 0, CompareIntsCounting),
+                L"qsort_s, elements of no size: errno differs from msvcrt.dll's");
+          CHECK(sort_errno(false, &value, 1, sizeof(int), nullptr) ==
+                    sort_errno(true, &value, 1, sizeof(int), nullptr),
+                L"qsort_s, no comparison: errno differs from msvcrt.dll's");
+          CHECK(sort_errno(false, nullptr, 1, sizeof(int), CompareIntsCounting) ==
+                    sort_errno(true, nullptr, 1, sizeof(int), CompareIntsCounting),
+                L"qsort_s, no array: errno differs from msvcrt.dll's");
+          CHECK(sort_errno(false, nullptr, 0, sizeof(int), CompareIntsCounting) ==
+                    sort_errno(true, nullptr, 0, sizeof(int), CompareIntsCounting),
+                L"qsort_s, no array and no elements: errno differs from msvcrt.dll's");
+          CHECK(search_same(&value, 1, 0, CompareIntsCounting),
+                L"bsearch_s, elements of no size: differs from msvcrt.dll's");
+          CHECK(search_same(&value, 1, sizeof(int), nullptr),
+                L"bsearch_s, no comparison: differs from msvcrt.dll's");
+          CHECK(search_same(nullptr, 1, sizeof(int), CompareIntsCounting),
+                L"bsearch_s, no array: differs from msvcrt.dll's");
+        }
+        std::wcout << L"    qsort_s: " << sorted << L" arrays compared with msvcrt.dll, "
+                   << sorted_differently << L" different; bsearch_s: " << searched << L" searches, "
+                   << found_differently << L" different"
+                   << (errors_are_safe ? L"" : L" (error cases not tried)") << std::endl;
+      } else {
+        std::wcout << L"    qsort_s: not in this msvcrt.dll, nothing to compare with" << std::endl;
+      }
+    }
+    {
+      // The return value, and what the caller's pointer holds afterwards. A
+      // stream is opened afresh for every call, a reopening that fails having
+      // closed the one it was given.
+      using ReopenFn         = errno_t(__cdecl*)(FILE**, const char*, const char*, FILE*);
+      using WideReopenFn     = errno_t(__cdecl*)(FILE**, const wchar_t*, const wchar_t*, FILE*);
+      const auto real_reopen = MsvcrtExport<ReopenFn>("freopen_s");
+      const auto real_wide_reopen = MsvcrtExport<WideReopenFn>("_wfreopen_s");
+      wchar_t path[MAX_PATH] = {}, other[MAX_PATH] = {};
+      HANDLE made =
+          real_reopen && real_wide_reopen ? MakeTempFile(path, 0, 0) : INVALID_HANDLE_VALUE;
+      HANDLE second =
+          made != INVALID_HANDLE_VALUE ? MakeTempFile(other, 0, 0) : INVALID_HANDLE_VALUE;
+      if (made != INVALID_HANDLE_VALUE) {
+        ::CloseHandle(made);
+      }
+      if (second != INVALID_HANDLE_VALUE) {
+        ::CloseHandle(second);
+        int compared = 0;
+        // `closes` says whether the call is one that takes the stream away,
+        // whether or not it then opens anything.
+        const auto compare = [&](const wchar_t* what, bool with_out, const wchar_t* name,
+                                 const wchar_t* mode, bool with_stream, bool closes) {
+          errno_t results[2]  = {};
+          bool same_stream[2] = {}, null_out[2] = {};
+          for (int real = 0; real < 2; ++real) {
+            FILE* const stream = with_stream ? _wfopen(path, L"r") : nullptr;
+            FILE* out          = reinterpret_cast<FILE*>(1);
+            results[real] =
+                real ? real_wide_reopen(with_out ? &out : nullptr, name, mode, stream)
+                     : fallback::_wfreopen_s(with_out ? &out : nullptr, name, mode, stream);
+            same_stream[real] = out == stream;
+            null_out[real]    = out == nullptr;
+            // Closed before the other is asked: the real one opens unshared.
+            if (out != nullptr && out != reinterpret_cast<FILE*>(1)) {
+              fclose(out);
+            } else if (stream != nullptr && !closes) {
+              fclose(stream);
+            }
+          }
+          ++compared;
+          CHECK(results[0] == results[1] && same_stream[0] == same_stream[1] &&
+                    null_out[0] == null_out[1],
+                L"_wfreopen_s, " << what << L": msvcrt.dll gave " << results[1]
+                                 << (null_out[1] ? L" and a null stream" : L" and a stream")
+                                 << L", the fallback " << results[0]
+                                 << (null_out[0] ? L" and a null stream" : L" and a stream"));
+        };
+        const std::wstring missing = std::wstring(path) + L"\\f.txt";
+        compare(L"onto another file", true, other, L"w", true, true);
+        compare(L"onto another file to read", true, other, L"r", true, true);
+        compare(L"onto a path that is not there", true, missing.c_str(), L"r", true, true);
+        if (errors_are_safe) {
+          compare(L"no stream", true, other, L"w", false, false);
+          compare(L"nowhere to put the stream", false, other, L"w", true, false);
+          compare(L"no name", true, nullptr, L"w", true, false);
+          compare(L"no mode", true, other, nullptr, true, false);
+          compare(L"an empty name", true, L"", L"w", true, false);
+          FILE* ours_out     = reinterpret_cast<FILE*>(1);
+          FILE* theirs_out   = reinterpret_cast<FILE*>(1);
+          const errno_t mine = fallback::freopen_s(&ours_out, "x", "w", nullptr);
+          const errno_t real = real_reopen(&theirs_out, "x", "w", nullptr);
+          ++compared;
+          CHECK(mine == real && ours_out == theirs_out,
+                L"freopen_s, no stream: msvcrt.dll gave " << real << L", the fallback " << mine);
+        }
+        ::DeleteFileW(other);
+        std::wcout << L"    freopen_s, _wfreopen_s: " << compared
+                   << L" cases compared with msvcrt.dll"
+                   << (errors_are_safe ? L"" : L" (error cases not tried)") << std::endl;
+      } else if (!real_reopen || !real_wide_reopen) {
+        std::wcout << L"    freopen_s: not in this msvcrt.dll, nothing to compare with"
+                   << std::endl;
+      }
+      if (path[0] != 0) {
+        ::DeleteFileW(path);
+      }
+    }
+    if (set_handler != nullptr) {
+      set_handler(previous);
+    }
+  }
+
  #endif // defined(WINWRAP_STATIC)
 
 #endif // defined(WINWRAP_CRT_THUNKS)
@@ -5355,8 +6401,12 @@ int wmain(int argc, WCHAR* argv[]) {
   TestPlainNames();
 #if defined(WINWRAP_CRT_THUNKS)
   TestCrtSecure();
+  TestCrtSecureMore();
+  TestCrtSecureStreams();
  #if defined(WINWRAP_STATIC)
   TestCrtSecureFallbacks();
+  TestCrtSecureMoreFallbacks();
+  TestCrtSecureStreamsFallbacks();
  #endif
 #endif
   TestThreadpoolTimer();

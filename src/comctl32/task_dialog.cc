@@ -196,17 +196,18 @@ namespace {
 
   // --- user32 and gdi32 -----------------------------------------------------
 
-#define WW_UI_USER32(X)                                                                          \
-  X(AdjustWindowRectEx)                                                                          \
-  X(BeginPaint)                                                                                  \
-  X(CheckDlgButton)                                                                              \
-  X(CreateWindowExW)                                                                             \
-  X(DialogBoxIndirectParamW) X(DrawIconEx) X(DrawTextW) X(EnableWindow) X(EndDialog) X(EndPaint) \
-      X(GetDC) X(GetDlgItem) X(GetMonitorInfoW) X(GetSystemMetrics) X(GetWindowLongPtrW)         \
-          X(GetWindowRect) X(IsDlgButtonChecked) X(IsWindowEnabled) X(KillTimer) X(LoadIconW)    \
-              X(LoadStringW) X(MonitorFromWindow) X(ReleaseDC) X(SendMessageW) X(SetFocus)       \
-                  X(SetTimer) X(SetWindowLongPtrW) X(SetWindowPos) X(SetWindowTextW)             \
-                      X(SystemParametersInfoW)
+#define WW_UI_USER32(X)                                                                           \
+  X(AdjustWindowRectEx)                                                                           \
+  X(BeginPaint)                                                                                   \
+  X(CheckDlgButton)                                                                               \
+  X(CreateWindowExW)                                                                              \
+  X(DialogBoxIndirectParamW)                                                                      \
+  X(DrawIconEx)                                                                                   \
+  X(DrawTextW) X(EnableWindow) X(EndDialog) X(EndPaint) X(GetDC) X(GetDlgItem) X(GetMonitorInfoW) \
+      X(GetSystemMetrics) X(GetWindowLongPtrW) X(GetWindowRect) X(IsDlgButtonChecked)             \
+          X(IsWindowEnabled) X(KillTimer) X(LoadIconW) X(LoadStringW) X(MonitorFromWindow)        \
+              X(ReleaseDC) X(SendMessageW) X(SetFocus) X(SetTimer) X(SetWindowLongPtrW)           \
+                  X(SetWindowPos) X(SetWindowTextW) X(SystemParametersInfoW)
 
 #define WW_UI_GDI32(X) X(CreateFontIndirectW) X(DeleteObject) X(GetStockObject) X(SelectObject)
 
