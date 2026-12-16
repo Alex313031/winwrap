@@ -5063,8 +5063,13 @@ namespace {
                                        L"\\\\server\\share\\f.x",
                                        L"\\\\?\\C:\\dir\\f.txt"};
       const size_t kSizes[]         = {0, 1, 2, 3, 4, 5, 8, 40};
-      int compared = 0, skipped = 0, different = 0;
+      int compared = 0, skipped = 0, different = 0, prefix_skipped = 0;
       for (const wchar_t* path : kPaths) {
+        // The runtime has not always agreed with itself about a path that
+        // starts with \\?\. Vista's msvcrt.dll steps over the prefix and
+        // splits what follows it; Windows 10's splits the path as it stands,
+        // which is what the fallback does. Either is the real function.
+        const bool has_prefix = wcsncmp(path, L"\\\\?\\", 4) == 0;
         for (size_t drive : kSizes) {
           for (size_t dir : kSizes) {
             for (size_t fname : kSizes) {
@@ -5077,16 +5082,30 @@ namespace {
                 }
                 const SplitResult theirs = Split(real_split, path, drive, dir, fname, ext);
                 ++compared;
-                if (ours.code != theirs.code ||
-                    (drive && !SameString(ours.drive, theirs.drive, 40)) ||
-                    (dir && !SameString(ours.dir, theirs.dir, 40)) ||
-                    (fname && !SameString(ours.fname, theirs.fname, 40)) ||
-                    (ext && !SameString(ours.ext, theirs.ext, 40))) {
+                const auto same = [&](const SplitResult& a, const SplitResult& b) {
+                  return a.code == b.code && (!drive || SameString(a.drive, b.drive, 40)) &&
+                         (!dir || SameString(a.dir, b.dir, 40)) &&
+                         (!fname || SameString(a.fname, b.fname, 40)) &&
+                         (!ext || SameString(a.ext, b.ext, 40));
+                };
+                if (same(ours, theirs)) {
+                  continue;
+                }
+                if (has_prefix &&
+                    same(Split(fallback::_wsplitpath_s, path + 4, drive, dir, fname, ext),
+                         theirs)) {
+                  ++prefix_skipped;
+                  continue;
+                }
+                {
                   if (++different <= 5) {
-                    CHECK(false, L"_wsplitpath_s: \"" << path << L"\" into buffers of " << drive
-                                                      << L", " << dir << L", " << fname << L", "
-                                                      << ext << L": msvcrt.dll gave " << theirs.code
-                                                      << L", the fallback " << ours.code);
+                    CHECK(false, L"_wsplitpath_s: \""
+                                     << path << L"\" into buffers of " << drive << L", " << dir
+                                     << L", " << fname << L", " << ext << L": msvcrt.dll gave "
+                                     << theirs.code << L" \"" << (drive ? theirs.drive : L"")
+                                     << L"\" \"" << (dir ? theirs.dir : L"") << L"\", the fallback "
+                                     << ours.code << L" \"" << (drive ? ours.drive : L"")
+                                     << L"\" \"" << (dir ? ours.dir : L"") << L"\"");
                   } else {
                     ++g_failures;
                   }
@@ -5102,6 +5121,10 @@ namespace {
         std::wcout << L" (" << skipped << L" error cases not tried: no handler to install)";
       }
       std::wcout << std::endl;
+      if (prefix_skipped != 0) {
+        std::wcout << L"    this msvcrt.dll steps over a \\\\?\\ prefix, which the fallback keeps ("
+                   << prefix_skipped << L" cases)" << std::endl;
+      }
     }
 
     using VswprintfFn = int(__cdecl*)(wchar_t*, size_t, const wchar_t*, va_list);

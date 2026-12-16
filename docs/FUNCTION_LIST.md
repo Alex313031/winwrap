@@ -146,7 +146,7 @@ They are redirected in the static form, and a `winwrap.dll` built by
 | `strcat_s`, `wcscat_s` | Vista | Likewise |
 | `strncat_s`, `wcsncat_s` | Vista | Likewise |
 | `swprintf_s`, `vswprintf_s` | Vista | `_vsnwprintf`, with the terminator and the error for a full buffer settled afterwards. `%n` is not refused |
-| `_wsplitpath_s` | Vista | The runtime's own algorithm |
+| `_wsplitpath_s` | Vista | The runtime's own algorithm, in the form current Windows has: a `\\?\` prefix is kept as part of the directory. Vista's own `msvcrt.dll` steps over the prefix instead |
 
 None of them calls an invalid parameter handler, because XP's `msvcrt.dll`
 has none. See [INCOMPLETE_FUNCS.md](INCOMPLETE_FUNCS.md).
