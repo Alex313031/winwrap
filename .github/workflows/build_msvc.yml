@@ -295,12 +295,17 @@ jobs:
             for dir in "out/$arch" "out/$arch/debug"; do
               for form in static dll; do
                 [ -d "$dir/$form" ] || { echo "ERROR: $dir/$form is missing"; exit 1; }
-                cp LICENSE src/public/winwrap.h "$dir/$form/"
+                cp -fv LICENSE src/public/winwrap.h "$dir/$form/"
               done
-              cp src/base/dll/winwrap.def "$dir/dll/"
+              cp -fv src/base/dll/winwrap.def "$dir/dll/"
             done
           done
-          ls -l out/x86/static out/x86/dll
+          # At the top of the artifact, beside x86 and x64: unpack the
+          # download, run this, and every test binary in it runs, the debug
+          # builds included. The ci-build release does not get it: its zips
+          # are one flavour each, made from the directories below this one.
+          cp -fv assets/run_all_tests.bat out/
+          ls -l out out/x86/static out/x86/dll
 
       # out\ is uploaded directly, and deliberately not zipped first. GitHub
       # zips every artifact on the way out and again names the download after

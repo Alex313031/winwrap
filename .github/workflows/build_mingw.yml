@@ -154,12 +154,16 @@ jobs:
         run: |
           for arch in x86 x64; do
             for form in static dll; do
-              cp LICENSE src/public/winwrap.h "out/$arch/$form/"
+              cp -fv LICENSE src/public/winwrap.h "out/$arch/$form/"
             done
           done
-          cp src/base/dll/winwrap_gnu_x86.def out/x86/dll/winwrap.def
-          cp src/base/dll/winwrap_gnu_x64.def out/x64/dll/winwrap.def
-          ls -l out/x86/static out/x86/dll
+          cp -fv src/base/dll/winwrap_gnu_x86.def out/x86/dll/winwrap.def
+          cp -fv src/base/dll/winwrap_gnu_x64.def out/x64/dll/winwrap.def
+          # At the top of the artifact, beside x86 and x64: unpack the
+          # download, run this, and every test binary in it runs. Put in
+          # here, and not by the test job, which checks nothing out.
+          cp -fv assets/run_all_tests.bat out/
+          ls -l out out/x86/static out/x86/dll
 
       # Not the artifact of this workflow: only how the binaries reach the job
       # below, which is on another machine. Named for what it is, kept a day,
