@@ -1672,6 +1672,34 @@ namespace {
             L"sscanf_s fallback: input that ends before anything is read is EOF");
       CHECK(fallback::sscanf_s("42", "%*d%d", &number) == 0,
             L"sscanf_s fallback: input that ends after a directive matched is not EOF");
+      // A count is stored straight after the last thing read, and not once
+      // white space lies between it and the end of the input, which is what
+      // msvcrt.dll's own does.
+      count = -1;
+      CHECK(fallback::sscanf_s("42", "%d%n", &number, &count) == 1 && count == 2,
+            L"sscanf_s fallback: %n straight after the end of the input gave " << count);
+      count = -1;
+      CHECK(fallback::sscanf_s("42", "%d %n", &number, &count) == 1 && count == -1,
+            L"sscanf_s fallback: %n after white space at the end of the input gave " << count);
+      count = -1;
+      CHECK(fallback::sscanf_s("42  ", "%d %n", &number, &count) == 1 && count == 4,
+            L"sscanf_s fallback: %n after white space that is there gave " << count);
+      // A number that took its whole width read nothing past it, so the end
+      // of the input was not reached and the count is stored.
+      if (!IsRunningOnWine()) {
+        // Wine's scanner, given only white space and a %n at the end of its
+        // input, stores nothing; msvcrt.dll's own stores the count.
+        count = -1;
+        CHECK(fallback::sscanf_s(" 42", "%2d %n", &number, &count) == 1 && count == 3,
+              L"sscanf_s fallback: %n after a number that filled its width gave " << count);
+      }
+      count = -1;
+      CHECK(fallback::sscanf_s("42", "%3d %n", &number, &count) == 1 && count == -1,
+            L"sscanf_s fallback: %n after a number short of its width gave " << count);
+      CHECK(fallback::sscanf_s("", "%2d", &number) == EOF &&
+                fallback::sscanf_s("x", "%2d", &number) == 0 &&
+                fallback::sscanf_s("-", "%2d", &number) == fallback::sscanf_s("-", "%d", &number),
+            L"sscanf_s fallback: a number with a width, on no input and on input that is not one");
       CHECK(fallback::sscanf_s("7 x", "%d %d", &number, &count) == 1 && number == 7,
             L"sscanf_s fallback: a second number that is not one");
     }
@@ -1846,8 +1874,9 @@ namespace {
         }
       }
       // A number and how far the input was read.
-      for (const char* format : {"%d%n", " %d %n", "%x%n", "%i%n", "%3d%n", "x%d%n", "%*d%d%n",
-                                 "%d,%n", "%u%n", "%o %n"}) {
+      for (const char* format :
+           {"%d%n", " %d %n", "%x%n", "%i%n", "%3d%n", "x%d%n", "%*d%d%n", "%d,%n", "%u%n", "%o %n",
+            "%d\n%n", "%2d %n", "%d x%n", "%5d %n", " %1d %n", "%*2d%d %n", "x%2d %n"}) {
         for (const char* input : {"42", "  -17 rest", "0x1F", "077", "12345", "x9", "1 2", "",
                                   "abc", "8,", "+5", "-", "   ", "42  "}) {
           int ours[2] = {-99, -99}, theirs[2] = {-99, -99};

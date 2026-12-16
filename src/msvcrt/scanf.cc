@@ -36,19 +36,19 @@
 namespace {
 
   // The runtime's own scanners, by the names MinGW keeps for msvcrt.dll's:
-  // the plain names can be MinGW's implementations. Two pointers, of which a
-  // piece of format uses one or both.
-  int ScanText(const char* text, const char* piece, void* first, void* second) {
-    return ::__ms_sscanf(text, piece, first, second);
+  // the plain names can be MinGW's implementations. Three pointers, of which
+  // a piece of format uses one, two or all.
+  int ScanText(const char* text, const char* piece, void* first, void* second, void* third) {
+    return ::__ms_sscanf(text, piece, first, second, third);
   }
-  int ScanText(const wchar_t* text, const wchar_t* piece, void* first, void* second) {
-    return ::__ms_swscanf(text, piece, first, second);
+  int ScanText(const wchar_t* text, const wchar_t* piece, void* first, void* second, void* third) {
+    return ::__ms_swscanf(text, piece, first, second, third);
   }
-  int ScanStream(FILE* stream, const char* piece, void* first, void* second) {
-    return ::__ms_fscanf(stream, piece, first, second);
+  int ScanStream(FILE* stream, const char* piece, void* first, void* second, void* third) {
+    return ::__ms_fscanf(stream, piece, first, second, third);
   }
-  int ScanStream(FILE* stream, const wchar_t* piece, void* first, void* second) {
-    return ::__ms_fwscanf(stream, piece, first, second);
+  int ScanStream(FILE* stream, const wchar_t* piece, void* first, void* second, void* third) {
+    return ::__ms_fwscanf(stream, piece, first, second, third);
   }
 
   // Where the input comes from: a stream, or a string that is stepped along
@@ -82,25 +82,79 @@ namespace {
     // A directive that stores nothing still counts as one that matched: the
     // runtime answers EOF only when the input ends before any did.
     bool any_matched = false;
-    bool finished    = true;
+    // Whether the directive just done read as far as the end of the input.
+    // The runtime's scanner, in one call over the whole format, goes no
+    // further once that has happened, with one exception: a %n that follows
+    // at once. Called piece by piece it would have no way to know, and would
+    // store a count for a %n that text or white space separates from the
+    // directive, where the real function stores none.
+    //
+    // A stream says so itself. For a string it is that nothing is left and
+    // that the directive was one that reads on until something does not
+    // fit, which a %c and anything that filled its width are not.
+    bool hit_end        = false;
+    const auto mark_end = [&](bool reads_ahead) {
+      hit_end =
+          input.stream != nullptr ? feof(input.stream) != 0 : (*input.text == 0 && reads_ahead);
+    };
+    bool finished = true;
 
     // Runs what is in `piece`. With a target, the piece holds a conversion
     // that stores through it; without, it only matches and skips. Returns
     // the scanner's result, and `matched` says whether the %n was reached.
-    bool matched   = false;
-    const auto run = [&](void* target) {
-      piece[used++] = '%';
-      piece[used++] = 'n';
-      piece[used]   = 0;
-      used          = 0;
-      int count     = -1;
-      const int result =
+    //
+    // A piece written with `measuring` set has a second %n in it, just
+    // before the directive, and `token_length` is then how many characters
+    // the directive itself took, which is what tells a number that filled
+    // its width from one that ran into the end of the input.
+    bool matched     = false;
+    bool measuring   = false;
+    size_t marker_at = 0, marker_length = 0;
+    int token_length = -1;
+    const auto run   = [&](void* target) {
+      piece[used++]                = '%';
+      piece[used++]                = 'n';
+      piece[used]                  = 0;
+      const size_t length_of_piece = used;
+      used                         = 0;
+      int before = -1, count = -1;
+      void* pointers[3] = {};
+      int next          = 0;
+      if (measuring) {
+        pointers[next++] = &before;
+      }
+      if (target != nullptr) {
+        pointers[next++] = target;
+      }
+      pointers[next] = &count;
+      const int scanned =
           input.stream != nullptr
-              ? (target != nullptr ? ScanStream(input.stream, piece, target, &count)
-                                   : ScanStream(input.stream, piece, &count, nullptr))
-              : (target != nullptr ? ScanText(input.text, piece, target, &count)
-                                   : ScanText(input.text, piece, &count, nullptr));
+              ? ScanStream(input.stream, piece, pointers[0], pointers[1], pointers[2])
+              : ScanText(input.text, piece, pointers[0], pointers[1], pointers[2]);
       matched = count >= 0;
+      // The %n that measures counts, to the scanner, as a directive that
+      // matched, and it answers EOF only where none has. So a measured piece
+      // that fails says no match where the piece without the measuring
+      // would have said the input ended, and that is put right here. A
+      // stream knows whether its end was reached. A string is asked again
+      // without the measuring: nothing was stored or stepped over by a
+      // piece that failed, so asking twice changes nothing.
+      int result = scanned;
+      if (measuring && !matched && result == 0 && before >= 0) {
+        if (input.stream != nullptr) {
+          if (feof(input.stream) != 0) {
+            result = EOF;
+          }
+        } else {
+          memmove(piece + marker_at, piece + marker_at + marker_length,
+                  (length_of_piece + 1 - marker_at - marker_length) * sizeof(Char));
+          int again = -1;
+          result    = target != nullptr ? ScanText(input.text, piece, target, &again, nullptr)
+                                        : ScanText(input.text, piece, &again, nullptr, nullptr);
+        }
+      }
+      token_length = measuring && matched && before >= 0 ? count - before : -1;
+      measuring    = false;
       if (matched) {
         read += count;
         if (input.stream == nullptr) {
@@ -196,7 +250,20 @@ namespace {
 
       // Writes the directive into the piece, with `new_width` in place of
       // the width it came with; zero is none.
-      const auto emit = [&](size_t new_width) {
+      const auto emit = [&](size_t new_width, bool measure) {
+        // A directive with a width is measured: see run. The white space
+        // before the %n is what all of these but a set skip anyway, so the
+        // count is taken where the directive's own characters begin.
+        if (measure && new_width != 0 && kind != 'c' && kind != 'C') {
+          measuring = true;
+          marker_at = used;
+          if (kind != '[') {
+            piece[used++] = ' ';
+          }
+          piece[used++] = '%';
+          piece[used++] = 'n';
+          marker_length = used - marker_at;
+        }
         piece[used++] = '%';
         if (suppressed) {
           piece[used++] = '*';
@@ -216,12 +283,21 @@ namespace {
         }
       };
 
+      // Whether the directive just run took its whole width, and so read
+      // nothing beyond it.
+      const auto filled_width = [&]() {
+        return width != 0 && token_length >= 0 && static_cast<size_t>(token_length) >= width;
+      };
+
       // --- %n: nothing is read, the count so far is stored ----------------
       if (kind == 'n') {
-        // Text before it goes to the scanner like any other, white space
-        // included: at the end of the input the runtime stops there and
-        // stores no count, and so does this.
+        // With text before it, white space included, it is not reached
+        // once the input has ended: see hit_end.
         if (used != 0) {
+          if (hit_end) {
+            finished = false;
+            break;
+          }
           const int result = run(nullptr);
           if (!matched) {
             input_ended = result == EOF;
@@ -257,7 +333,7 @@ namespace {
 
       // --- Nothing stored: the directive only has to match ----------------
       if (suppressed) {
-        emit(width);
+        emit(width, true);
         const int result = run(nullptr);
         if (!matched) {
           input_ended = result == EOF;
@@ -265,6 +341,7 @@ namespace {
           break;
         }
         any_matched = true;
+        mark_end(kind != 'c' && kind != 'C' && !filled_width());
         continue;
       }
 
@@ -279,7 +356,7 @@ namespace {
           finished = false;
           break;
         }
-        emit(width);
+        emit(width, true);
         const int result = run(target);
         if (result != 1) {
           input_ended = result == EOF;
@@ -287,6 +364,7 @@ namespace {
           break;
         }
         ++assigned;
+        mark_end(!filled_width());
         continue;
       }
 
@@ -318,7 +396,7 @@ namespace {
           finished = false;
           break;
         }
-        emit(width);
+        emit(width, true);
         const int result = run(target);
         if (result != 1) {
           input_ended = result == EOF;
@@ -326,6 +404,7 @@ namespace {
           break;
         }
         ++assigned;
+        mark_end(false);
         continue;
       }
 
@@ -340,7 +419,8 @@ namespace {
         finished = false;
         break;
       }
-      emit(limit);
+      // Not measured: the length of what was stored says as much.
+      emit(limit, false);
       const int result = run(held);
       if (result != 1) {
         free(held);
@@ -359,6 +439,7 @@ namespace {
       memcpy(target, held, (held_length + 1) * unit);
       free(held);
       ++assigned;
+      mark_end(held_length < limit);
     }
 
     // Text after the last directive is still read from a stream, where it
