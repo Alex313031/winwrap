@@ -451,8 +451,12 @@
       'sources': [
         'test/plain_names_test.c',
         'test/plain_names_test.h',
+        'test/winwrap_crt_tests.cc',
+        'test/winwrap_crt_tests.h',
         'test/winwrap_unittest.cc',
         'test/winwrap_unittest.h',
+        'test/winwrap_unittest_utils.cc',
+        'test/winwrap_unittest_utils.h',
       ],
       # WINWRAP_TEST marks the translation unit as the test, and
       # WINWRAP_STATIC says which form it was linked against -- this file

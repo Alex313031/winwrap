@@ -413,7 +413,9 @@ test: $(TESTEXE)
 	@echo  Built $(TESTEXE).
 	@echo  Run it from that directory; nothing needs installing.
 
-TESTOBJECTS = $(OBJDIR)\winwrap_unittest.obj $(OBJDIR)\plain_names_test.obj
+TESTOBJECTS = $(OBJDIR)\winwrap_unittest.obj $(OBJDIR)\winwrap_unittest_utils.obj \
+		$(OBJDIR)\winwrap_crt_tests.obj \
+		$(OBJDIR)\plain_names_test.obj
 
 $(TESTEXE): $(TESTOBJECTS) $(LIBTARGET)
 	link /nologo /OUT:$@ /DEBUG /PDB:$(OUTDIR)\winwrap_test.pdb \
@@ -425,9 +427,20 @@ $(OBJDIR)\plain_names_test.obj: test\plain_names_test.c test\plain_names_test.h
 	cl $(TESTCFLAGS) test\plain_names_test.c
 
 $(OBJDIR)\winwrap_unittest.obj: test\winwrap_unittest.cc test\winwrap_unittest.h \
+		test\winwrap_unittest_utils.h test\winwrap_crt_tests.h \
 		test\plain_names_test.h $(HEADERS)
 	@if not exist $(OBJDIR) mkdir $(OBJDIR)
 	cl $(TESTFLAGS) test\winwrap_unittest.cc
+
+$(OBJDIR)\winwrap_unittest_utils.obj: test\winwrap_unittest_utils.cc \
+		test\winwrap_unittest_utils.h test\winwrap_unittest.h $(HEADERS)
+	@if not exist $(OBJDIR) mkdir $(OBJDIR)
+	cl $(TESTFLAGS) test\winwrap_unittest_utils.cc
+
+$(OBJDIR)\winwrap_crt_tests.obj: test\winwrap_crt_tests.cc test\winwrap_crt_tests.h \
+		test\winwrap_unittest_utils.h test\winwrap_unittest.h $(HEADERS)
+	@if not exist $(OBJDIR) mkdir $(OBJDIR)
+	cl $(TESTFLAGS) test\winwrap_crt_tests.cc
 
 # /ignore:4221 because a couple of these translation units are legitimately
 # empty on some configurations, which lib warns about to no useful end.

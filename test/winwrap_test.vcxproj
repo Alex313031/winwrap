@@ -87,7 +87,9 @@
     <TargetName>winwrap_test</TargetName>
   </PropertyGroup>
   <ItemGroup>
+    <ClCompile Include="winwrap_crt_tests.cc" />
     <ClCompile Include="winwrap_unittest.cc" />
+    <ClCompile Include="winwrap_unittest_utils.cc" />
     <!-- TESTCFLAGS: this one has to be C, and takes the test's flags without
          the switches that only mean something to C++. -->
     <ClCompile Include="plain_names_test.c">
@@ -98,7 +100,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="plain_names_test.h" />
+    <ClInclude Include="winwrap_crt_tests.h" />
     <ClInclude Include="winwrap_unittest.h" />
+    <ClInclude Include="winwrap_unittest_utils.h" />
   </ItemGroup>
   <!-- For build order only. The reference builds winwrap.vcxproj in the same
        configuration as this project, which is what puts the right flavour's

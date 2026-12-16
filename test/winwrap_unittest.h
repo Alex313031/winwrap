@@ -55,6 +55,7 @@
 #include <sddl.h>
 // Shell objects
 #include <shlobj.h>
+
 // DwmGetColorizationColor and DwmSetWindowAttribute. Declarations only:
 // both resolve to winwrap, and no build links dwmapi for them.
 #include <dwmapi.h>
@@ -99,57 +100,5 @@ inline constexpr std::wstring_view kWinWrapVer = WINWRAP_VERSION_STRING;
 // otherwise get its own counter and main() would report success while another
 // translation unit printed failures.
 inline int g_failures = 0;
-
-// What %#x used to do. Two reasons it is a function returning a string rather
-// than std::hex inline: a manipulator stays in effect, so one hex value would
-// silently turn every later number on the stream into hex, and the cast keeps
-// a negative HRESULT from being sign-extended -- 0x80070057 streamed as a
-// long long would otherwise read 0xffffffff80070057.
-template <typename T>
-inline std::wstring Hex(T value) {
-  static_assert(std::is_integral_v<T>, "Hex() formats integers");
-  std::wostringstream stream;
-  stream << L"0x" << std::hex << static_cast<std::make_unsigned_t<T>>(value);
-  return stream.str();
-}
-
-// A string with everything outside printable ASCII spelled as \uXXXX, for
-// anything that gets streamed to the console.
-//
-// std::wcout converts through the console's code page, which cannot represent
-// most of what the locale tests deal in. A GitHub Actions log reported the
-// uppercased form of "stra\u00dfe" as "STRA?x.E" -- unreadable, and worse,
-// indistinguishable from a real defect, since the one thing a reader needs to
-// know is which character came back. Escaping is also the only form that
-// survives being pasted somewhere else.
-inline std::wstring Printable(const wchar_t* text) {
-  std::wostringstream stream;
-  for (const wchar_t* p = text; p && *p; ++p) {
-    if (*p >= 0x20 && *p < 0x7F) {
-      stream << *p;
-    } else {
-      stream << L"\\u" << std::hex << std::setfill(L'0') << std::setw(4)
-             << static_cast<unsigned int>(*p) << std::dec << std::setfill(L' ');
-    }
-  }
-  return stream.str();
-}
-
-namespace {
-
-// The message is a stream expression, not a format string:
-//   CHECK(ok, L"expected " << expected << L", got " << actual);
-//
-// Parenthesise anything compound in it. The expression is spliced into a
-// chain of <<, which binds tighter than comparison, ternary and logical
-// operators, so `a == b` would bind as `(stream << a) == b`.
-#define CHECK(cond, message)                                                        \
-  do {                                                                              \
-    if (!(cond)) {                                                                  \
-      ++g_failures;                                                                 \
-      std::wcout << L"    FAIL line " << __LINE__ << L": " << message << std::endl; \
-    }                                                                               \
-  } while (0)
-} // namespace
 
 #endif // WINWRAP_TEST_WINWRAP_UNITTEST_H_

@@ -309,16 +309,29 @@ test: $(TESTEXE)
 	@echo  Built $(TESTEXE).
 	@echo  Run it from that directory. Nothing needs installing.
 
-TESTOBJECTS := $(OBJDIR)/winwrap_unittest.o $(OBJDIR)/plain_names_test.o
+TESTOBJECTS := $(OBJDIR)/winwrap_unittest.o $(OBJDIR)/winwrap_unittest_utils.o \
+		$(OBJDIR)/winwrap_crt_tests.o \
+		$(OBJDIR)/plain_names_test.o
 
 $(TESTEXE): $(TESTOBJECTS) $(LIBTARGET)
 	$(CXX) -o $@ $(TESTOBJECTS) $(FORCEREDIRECTS) $(WINWRAPLIB) \
 		-municode -static $(SUBSYSCON) $(LIBS) $(TESTLIBS)
 
 $(OBJDIR)/winwrap_unittest.o: test/winwrap_unittest.cc test/winwrap_unittest.h \
+		test/winwrap_unittest_utils.h test/winwrap_crt_tests.h \
 		test/plain_names_test.h $(HEADERS)
 	@$(call MKDIR,$(OBJDIR))
 	$(CXX) -c $(TESTCXXFLAGS) -o $@ test/winwrap_unittest.cc
+
+$(OBJDIR)/winwrap_unittest_utils.o: test/winwrap_unittest_utils.cc \
+		test/winwrap_unittest_utils.h test/winwrap_unittest.h $(HEADERS)
+	@$(call MKDIR,$(OBJDIR))
+	$(CXX) -c $(TESTCXXFLAGS) -o $@ test/winwrap_unittest_utils.cc
+
+$(OBJDIR)/winwrap_crt_tests.o: test/winwrap_crt_tests.cc test/winwrap_crt_tests.h \
+		test/winwrap_unittest_utils.h test/winwrap_unittest.h $(HEADERS)
+	@$(call MKDIR,$(OBJDIR))
+	$(CXX) -c $(TESTCXXFLAGS) -o $@ test/winwrap_crt_tests.cc
 
 # The test's one C file, which has to be C: see its header. TESTCXXFLAGS
 # without the language standard, which gcc would reject for C.
