@@ -185,6 +185,7 @@ SOURCES := \
 	kernel32/timezone \
 	msvcrt/crt_secure \
 	msvcrt/printf \
+	msvcrt/scanf \
 	shell32/shell32 \
 	user32/user32 \
 	uxtheme/uxtheme

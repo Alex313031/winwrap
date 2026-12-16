@@ -148,6 +148,18 @@ int __cdecl ww_fprintf_s(FILE* stream, const char* format, ...);
 int __cdecl ww_printf_s(const char* format, ...);
 int __cdecl ww_fwprintf_s(FILE* stream, const wchar_t* format, ...);
 int __cdecl ww_wprintf_s(const wchar_t* format, ...);
+
+// --- Scanning, in scanf.cc -------------------------------------------------
+// Written in assembly there, since a variable argument list can only be
+// handed on by leaving it where it is.
+int __cdecl ww_sscanf_s(const char* text, const char* format, ...);
+int __cdecl ww_swscanf_s(const wchar_t* text, const wchar_t* format, ...);
+int __cdecl ww__snscanf_s(const char* text, size_t count, const char* format, ...);
+int __cdecl ww__snwscanf_s(const wchar_t* text, size_t count, const wchar_t* format, ...);
+int __cdecl ww_fscanf_s(FILE* stream, const char* format, ...);
+int __cdecl ww_fwscanf_s(FILE* stream, const wchar_t* format, ...);
+int __cdecl ww_scanf_s(const char* format, ...);
+int __cdecl ww_wscanf_s(const wchar_t* format, ...);
 int __cdecl ww_vsnprintf_s(char* dest,
                            size_t dest_size,
                            size_t count,
@@ -257,6 +269,14 @@ namespace winwrap {
                        size_t count);
     int vfprintf_s(FILE* stream, const char* format, va_list arguments);
     int vfwprintf_s(FILE* stream, const wchar_t* format, va_list arguments);
+    int sscanf_s(const char* text, const char* format, ...);
+    int swscanf_s(const wchar_t* text, const wchar_t* format, ...);
+    int _snscanf_s(const char* text, size_t count, const char* format, ...);
+    int _snwscanf_s(const wchar_t* text, size_t count, const wchar_t* format, ...);
+    int fscanf_s(FILE* stream, const char* format, ...);
+    int fwscanf_s(FILE* stream, const wchar_t* format, ...);
+    int scanf_s(const char* format, ...);
+    int wscanf_s(const wchar_t* format, ...);
     errno_t freopen_s(FILE** file, const char* name, const char* mode, FILE* stream);
     errno_t _wfreopen_s(FILE** file, const wchar_t* name, const wchar_t* mode, FILE* stream);
     errno_t _putenv_s(const char* name, const char* value);

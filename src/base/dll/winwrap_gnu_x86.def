@@ -22,7 +22,9 @@ EXPORTS
     _makepath_s = ww__makepath_s
     _putenv_s = ww__putenv_s
     _snprintf_s = ww__snprintf_s
+    _snscanf_s = ww__snscanf_s
     _snwprintf_s = ww__snwprintf_s
+    _snwscanf_s = ww__snwscanf_s
     _splitpath_s = ww__splitpath_s
     _strlwr_s = ww__strlwr_s
     _strupr_s = ww__strupr_s
@@ -81,7 +83,9 @@ EXPORTS
     fprintf_s = ww_fprintf_s
     FreeLibraryWhenCallbackReturns@8 = ww_FreeLibraryWhenCallbackReturns@8
     freopen_s = ww_freopen_s
+    fscanf_s = ww_fscanf_s
     fwprintf_s = ww_fwprintf_s
+    fwscanf_s = ww_fwscanf_s
     GetApplicationRestartSettings@16 = ww_GetApplicationRestartSettings@16
     GetCurrencyFormatEx@24 = ww_GetCurrencyFormatEx@24
     GetCurrentProcessExplicitAppUserModelID@4 = ww_GetCurrentProcessExplicitAppUserModelID@4
@@ -128,6 +132,7 @@ EXPORTS
     ReleaseSRWLockShared@4 = ww_ReleaseSRWLockShared@4
     ReOpenFile@16 = ww_ReOpenFile@16
     ResolveLocaleName@12 = ww_ResolveLocaleName@12
+    scanf_s = ww_scanf_s
     SetCurrentProcessExplicitAppUserModelID@4 = ww_SetCurrentProcessExplicitAppUserModelID@4
     SetFileCompletionNotificationModes@8 = ww_SetFileCompletionNotificationModes@8
     SetFileInformationByHandle@16 = ww_SetFileInformationByHandle@16
@@ -139,12 +144,14 @@ EXPORTS
     SHGetKnownFolderPath@16 = ww_SHGetKnownFolderPath@16
     SleepConditionVariableCS@12 = ww_SleepConditionVariableCS@12
     SleepConditionVariableSRW@16 = ww_SleepConditionVariableSRW@16
+    sscanf_s = ww_sscanf_s
     strcat_s = ww_strcat_s
     strcpy_s = ww_strcpy_s
     strncat_s = ww_strncat_s
     strncpy_s = ww_strncpy_s
     strtok_s = ww_strtok_s
     swprintf_s = ww_swprintf_s
+    swscanf_s = ww_swscanf_s
     SymGetSearchPathW@12 = ww_SymGetSearchPathW@12
     SymSetSearchPathW@8 = ww_SymSetSearchPathW@8
     TaskDialogIndirect@16 = ww_TaskDialogIndirect@16
@@ -169,3 +176,4 @@ EXPORTS
     winwrap_RegGetValueFallbackW@28
     winwrap_TaskDialogIndirectFallback@16
     wprintf_s = ww_wprintf_s
+    wscanf_s = ww_wscanf_s

@@ -331,6 +331,74 @@ namespace {
     }
   }
 
+  // The scanning functions, by the names a program writes. scanf_s and
+  // wscanf_s themselves are left alone: they are fscanf_s and fwscanf_s on
+  // stdin, which a test run has nothing to put into.
+  void TestCrtSecureScan() {
+    std::wcout << L"  msvcrt.dll secure functions: scanning" << std::endl;
+    {
+      int number       = 0;
+      char word[8]     = "#######";
+      char letter      = 0;
+      unsigned int hex = 0;
+      const int got =
+          ::sscanf_s("42 hello x ff", "%d %s %c %x", &number, word, 8u, &letter, 1u, &hex);
+      CHECK(got == 4 && number == 42 && strcmp(word, "hello") == 0 && letter == 'x' && hex == 0xff,
+            L"sscanf_s assigned " << got << L" and read " << number << L", \"" << word << L"\", "
+                                  << static_cast<int>(letter) << L", " << hex);
+    }
+    {
+      int number      = 0;
+      wchar_t word[8] = L"#######";
+      const int got   = ::swscanf_s(L"-7 wide", L"%d %s", &number, word, 8u);
+      CHECK(got == 2 && number == -7 && wcscmp(word, L"wide") == 0,
+            L"swscanf_s assigned " << got << L" and read " << number);
+    }
+    {
+      // A word that does not fit ends the scan and leaves the buffer empty.
+      char word[4]  = "###";
+      int number    = -1;
+      const int got = ::sscanf_s("toolongword 5", "%s %d", word, 4u, &number);
+      CHECK(got == 0 && word[0] == 0 && number == -1,
+            L"sscanf_s with a word too long for its buffer assigned " << got);
+    }
+    {
+      int number = 0;
+      CHECK(::_snscanf_s("123456", 3, "%d", &number) == 1 && number == 123,
+            L"_snscanf_s over three characters read " << number);
+      number = 0;
+      CHECK(::_snwscanf_s(L"123456", 2, L"%d", &number) == 1 && number == 12,
+            L"_snwscanf_s over two characters read " << number);
+    }
+    {
+      wchar_t path[MAX_PATH] = {};
+      HANDLE made            = MakeTempFile(path, 0, 0);
+      if (made != INVALID_HANDLE_VALUE) {
+        const char kText[] = "17 file\r\n";
+        DWORD written      = 0;
+        ::WriteFile(made, kText, sizeof(kText) - 1, &written, nullptr);
+        ::CloseHandle(made);
+        if (FILE* file = _wfopen(path, L"r")) {
+          int number    = 0;
+          char word[8]  = "#######";
+          const int got = ::fscanf_s(file, "%d %s", &number, word, 8u);
+          CHECK(got == 2 && number == 17 && strcmp(word, "file") == 0,
+                L"fscanf_s assigned " << got << L" and read " << number);
+          fclose(file);
+        }
+        if (FILE* file = _wfopen(path, L"r")) {
+          int number      = 0;
+          wchar_t word[8] = L"#######";
+          const int got   = ::fwscanf_s(file, L"%d %s", &number, word, 8u);
+          CHECK(got == 2 && number == 17 && wcscmp(word, L"file") == 0,
+                L"fwscanf_s assigned " << got << L" and read " << number);
+          fclose(file);
+        }
+        ::DeleteFileW(path);
+      }
+    }
+  }
+
  #if defined(WINWRAP_STATIC)
 
   // The real functions end the program over a bad argument unless a handler
@@ -1563,6 +1631,307 @@ namespace {
     }
   }
 
+  // The scanning fallbacks.
+  void TestCrtSecureScanFallbacks() {
+    std::wcout << L"  msvcrt.dll secure functions: scanning, the fallbacks" << std::endl;
+    namespace fallback = ::winwrap::crt_fallback;
+    {
+      int number       = 0;
+      char word[8]     = "#######";
+      char letter      = 0;
+      unsigned int hex = 0;
+      const int got =
+          fallback::sscanf_s("42 hello x ff", "%d %s %c %x", &number, word, 8u, &letter, 1u, &hex);
+      CHECK(got == 4 && number == 42 && strcmp(word, "hello") == 0 && letter == 'x' && hex == 0xff,
+            L"sscanf_s fallback assigned " << got << L" and read " << number << L", \"" << word
+                                           << L"\", " << static_cast<int>(letter) << L", " << hex);
+    }
+    {
+      // Sets, a count in the middle, a directive that stores nothing, and
+      // text that has to match.
+      char letters[8] = "#######";
+      int number = 0, count = -1;
+      CHECK(fallback::sscanf_s("abc123", "%[a-z]%d", letters, 8u, &number) == 2 &&
+                strcmp(letters, "abc") == 0 && number == 123,
+            L"sscanf_s fallback: a set, then a number");
+      CHECK(fallback::sscanf_s("a,b", "%[^,],%n", letters, 8u, &count) == 1 &&
+                strcmp(letters, "a") == 0 && count == 2,
+            L"sscanf_s fallback: a negated set and %n gave " << count);
+      CHECK(fallback::sscanf_s("12 ab", "%d %n%s", &number, &count, letters, 8u) == 2 &&
+                number == 12 && count == 3 && strcmp(letters, "ab") == 0,
+            L"sscanf_s fallback: %n in the middle gave " << count);
+      CHECK(fallback::sscanf_s("1 2", "%*d %d", &number) == 1 && number == 2,
+            L"sscanf_s fallback: a suppressed directive");
+      CHECK(
+          fallback::sscanf_s("x=5%", "x=%d%%%n", &number, &count) == 1 && number == 5 && count == 4,
+          L"sscanf_s fallback: text to match, and a percent sign");
+      number = -1;
+      CHECK(fallback::sscanf_s("x=5", "y=%d", &number) == 0 && number == -1,
+            L"sscanf_s fallback: text that does not match");
+      CHECK(fallback::sscanf_s("", "%d", &number) == EOF,
+            L"sscanf_s fallback: input that ends before anything is read is EOF");
+      CHECK(fallback::sscanf_s("42", "%*d%d", &number) == 0,
+            L"sscanf_s fallback: input that ends after a directive matched is not EOF");
+      CHECK(fallback::sscanf_s("7 x", "%d %d", &number, &count) == 1 && number == 7,
+            L"sscanf_s fallback: a second number that is not one");
+    }
+    {
+      // The size is the whole buffer: three letters fit four, four do not.
+      char word[8] = "#######";
+      CHECK(fallback::sscanf_s("abc", "%s", word, 4u) == 1 && strcmp(word, "abc") == 0,
+            L"sscanf_s fallback: a word that exactly fits");
+      memcpy(word, "#######", 8);
+      int number = -1;
+      CHECK(fallback::sscanf_s("abcd 5", "%s %d", word, 4u, &number) == 0 && word[0] == 0 &&
+                number == -1,
+            L"sscanf_s fallback: a word one too long ends the scan and empties the buffer");
+      char rest[8] = "#######";
+      CHECK(fallback::sscanf_s("abcdef", "%3s%s", word, 4u, rest, 8u) == 2 &&
+                strcmp(word, "abc") == 0 && strcmp(rest, "def") == 0,
+            L"sscanf_s fallback: a width");
+      // %c takes exactly its width and writes no terminator.
+      char letters[8];
+      memset(letters, '#', sizeof(letters));
+      CHECK(fallback::sscanf_s("xyz", "%3c", letters, 3u) == 1 && memcmp(letters, "xyz#", 4) == 0,
+            L"sscanf_s fallback: %3c into three");
+      CHECK(fallback::sscanf_s("xyz", "%3c", letters, 2u) == 0, L"sscanf_s fallback: %3c into two");
+      errno = 0;
+      CHECK(fallback::sscanf_s("x", "%s", word, 0u) == 0 && errno == EINVAL,
+            L"sscanf_s fallback: a buffer of no size");
+    }
+    {
+      // The other kind of character, in both directions, and the sizes of
+      // numbers the runtime knows.
+      wchar_t wide[8] = L"#######";
+      char narrow[8]  = "#######";
+      CHECK(fallback::sscanf_s("wide other", "%ls %S", wide, 8u, wide + 5, 3u) == 1 &&
+                wcscmp(wide, L"wide") == 0,
+            L"sscanf_s fallback: %ls, and a %S that does not fit");
+      int number = 0;
+      CHECK(fallback::swscanf_s(L"7 w n", L"%d %s %hs", &number, wide, 8u, narrow, 8u) == 3 &&
+                number == 7 && wcscmp(wide, L"w") == 0 && strcmp(narrow, "n") == 0,
+            L"swscanf_s fallback: a wide and a narrow word");
+      wchar_t small[3] = L"##";
+      CHECK(fallback::swscanf_s(L"abc", L"%s", small, 3u) == 0 && small[0] == 0,
+            L"swscanf_s fallback: a word one too long");
+      long long big = 0;
+      short little  = 0;
+      double real   = 0;
+      float single  = 0;
+      CHECK(fallback::sscanf_s("5000000000 -3 2.5 0.25", "%I64d %hd %lf %f", &big, &little, &real,
+                               &single) == 4 &&
+                big == 5000000000LL && little == -3 && real == 2.5 && single == 0.25f,
+            L"sscanf_s fallback: %I64d, %hd, %lf and %f");
+    }
+    {
+      int number = 0;
+      errno      = 0;
+      CHECK(fallback::sscanf_s(nullptr, "%d", &number) == EOF && errno == EINVAL,
+            L"sscanf_s fallback: no text");
+      errno = 0;
+      CHECK(fallback::sscanf_s("1", nullptr) == EOF && errno == EINVAL,
+            L"sscanf_s fallback: no format");
+      errno = 0;
+      CHECK(fallback::fscanf_s(nullptr, "%d", &number) == EOF && errno == EINVAL,
+            L"fscanf_s fallback: no stream");
+      CHECK(fallback::_snscanf_s("123456", 3, "%d", &number) == 1 && number == 123,
+            L"_snscanf_s fallback over three characters read " << number);
+      CHECK(fallback::_snwscanf_s(L"123456", 2, L"%d", &number) == 1 && number == 12,
+            L"_snwscanf_s fallback over two characters read " << number);
+      CHECK(fallback::_snscanf_s("12", 9, "%d", &number) == 1 && number == 12,
+            L"_snscanf_s fallback: a count past the end of the text");
+    }
+    {
+      // A stream is read on from where the call before left it.
+      wchar_t path[MAX_PATH] = {};
+      HANDLE made            = MakeTempFile(path, 0, 0);
+      if (made != INVALID_HANDLE_VALUE) {
+        const char kText[] = "5 six\r\n7,8";
+        DWORD written      = 0;
+        ::WriteFile(made, kText, sizeof(kText) - 1, &written, nullptr);
+        ::CloseHandle(made);
+        if (FILE* file = _wfopen(path, L"r")) {
+          int number = 0, other = 0;
+          char word[8] = "#######";
+          CHECK(fallback::fscanf_s(file, "%d %s", &number, word, 8u) == 2 && number == 5 &&
+                    strcmp(word, "six") == 0,
+                L"fscanf_s fallback: a number and a word");
+          CHECK(fallback::fscanf_s(file, "%d,", &number) == 1 && number == 7,
+                L"fscanf_s fallback: the next line read " << number);
+          CHECK(fallback::fscanf_s(file, "%d", &other) == 1 && other == 8,
+                L"fscanf_s fallback: text after the last directive was not read past");
+          CHECK(fallback::fscanf_s(file, "%d", &other) == EOF,
+                L"fscanf_s fallback: the end of the file is EOF");
+          fclose(file);
+        }
+        if (FILE* file = _wfopen(path, L"r")) {
+          int number      = 0;
+          wchar_t word[8] = L"#######";
+          CHECK(fallback::fwscanf_s(file, L"%d %s", &number, word, 8u) == 2 && number == 5 &&
+                    wcscmp(word, L"six") == 0,
+                L"fwscanf_s fallback: a number and a word");
+          fclose(file);
+        }
+        if (FILE* file = _wfopen(path, L"r")) {
+          // A word too long for its buffer, from a stream.
+          int number   = 0;
+          char word[3] = "##";
+          CHECK(fallback::fscanf_s(file, "%d %s", &number, word, 3u) == 1 && word[0] == 0,
+                L"fscanf_s fallback: a word one too long");
+          fclose(file);
+        }
+        ::DeleteFileW(path);
+      }
+    }
+
+    // --- Beside msvcrt.dll's own -------------------------------------------
+    //
+    // As for the others: where msvcrt.dll has the real functions, and not on
+    // Wine. A word too long for its buffer is only given to the real
+    // function where a handler can be installed, in case it calls one.
+    if (IsRunningOnWine()) {
+      std::wcout << L"    Not compared with msvcrt.dll: this one is Wine's" << std::endl;
+      return;
+    }
+    using Handler =
+        void(__cdecl*)(const wchar_t*, const wchar_t*, const wchar_t*, unsigned int, uintptr_t);
+    const auto set_handler =
+        MsvcrtExport<Handler(__cdecl*)(Handler)>("_set_invalid_parameter_handler");
+    Handler previous = nullptr;
+    if (set_handler != nullptr) {
+      previous = set_handler(IgnoreInvalidParameter);
+    }
+    const bool errors_are_safe = set_handler != nullptr;
+    using ScanFn               = int(__cdecl*)(const char*, const char*, ...);
+    using WideScanFn           = int(__cdecl*)(const wchar_t*, const wchar_t*, ...);
+    const auto real_scan       = MsvcrtExport<ScanFn>("sscanf_s");
+    const auto real_wide_scan  = MsvcrtExport<WideScanFn>("swscanf_s");
+    if (real_scan == nullptr || real_wide_scan == nullptr) {
+      std::wcout << L"    sscanf_s: not in this msvcrt.dll, nothing to compare with" << std::endl;
+    } else {
+      const char* const kInputs[] = {"hello world", "abc",  "abcdefghij", "",   " lead",
+                                     "a,b",         "12ab", "x",          "  ", "abc def"};
+      int compared = 0, skipped = 0, different = 0;
+      // One piece of text and its size.
+      for (const char* format :
+           {"%s", "%5s", "%2s", "%[a-z]", "%[^,]", "%[^ ]", " %s", "%c", "%3c", " %c", "%1s"}) {
+        for (const char* input : kInputs) {
+          for (const unsigned int size : {1u, 2u, 4u, 6u, 16u}) {
+            char ours[16], theirs[16], roomy[16];
+            memset(ours, '#', sizeof(ours));
+            memset(theirs, '#', sizeof(theirs));
+            memset(roomy, '#', sizeof(roomy));
+            const int mine     = fallback::sscanf_s(input, format, ours, size);
+            const int unbound  = fallback::sscanf_s(input, format, roomy, 16u);
+            const bool too_big = mine != unbound;
+            if (too_big && !errors_are_safe) {
+              ++skipped;
+              continue;
+            }
+            ++compared;
+            const int real = real_scan(input, format, theirs, size);
+            if (mine != real || memcmp(ours, theirs, sizeof(ours)) != 0) {
+              if (++different <= 5) {
+                CHECK(false, L"sscanf_s of \""
+                                 << input << L"\" by \"" << format << L"\" into " << size
+                                 << L": msvcrt.dll gave " << real << L" and left "
+                                 << Printable(std::wstring(theirs, theirs + 6).c_str())
+                                 << L", the fallback " << mine << L" and "
+                                 << Printable(std::wstring(ours, ours + 6).c_str()));
+              } else {
+                ++g_failures;
+              }
+            }
+          }
+        }
+      }
+      // A number and how far the input was read.
+      for (const char* format : {"%d%n", " %d %n", "%x%n", "%i%n", "%3d%n", "x%d%n", "%*d%d%n",
+                                 "%d,%n", "%u%n", "%o %n"}) {
+        for (const char* input : {"42", "  -17 rest", "0x1F", "077", "12345", "x9", "1 2", "",
+                                  "abc", "8,", "+5", "-", "   ", "42  "}) {
+          int ours[2] = {-99, -99}, theirs[2] = {-99, -99};
+          const int mine = fallback::sscanf_s(input, format, &ours[0], &ours[1]);
+          const int real = real_scan(input, format, &theirs[0], &theirs[1]);
+          ++compared;
+          if (mine != real || ours[0] != theirs[0] || ours[1] != theirs[1]) {
+            if (++different <= 5) {
+              CHECK(false, L"sscanf_s of \""
+                               << input << L"\" by \"" << format << L"\": msvcrt.dll gave " << real
+                               << L", " << theirs[0] << L", " << theirs[1] << L", the fallback "
+                               << mine << L", " << ours[0] << L", " << ours[1]);
+            } else {
+              ++g_failures;
+            }
+          }
+        }
+      }
+      // A number, a word and a number.
+      for (const char* input : {"1 two 3", "1 toolongtoken 3", "1", "x", "1 two", "1 two x", ""}) {
+        for (const unsigned int size : {4u, 16u}) {
+          char ours[16], theirs[16], roomy[16];
+          memset(ours, '#', sizeof(ours));
+          memset(theirs, '#', sizeof(theirs));
+          int our_numbers[2] = {-99, -99}, their_numbers[2] = {-99, -99}, spare[2] = {};
+          const int mine =
+              fallback::sscanf_s(input, "%d %s %d", &our_numbers[0], ours, size, &our_numbers[1]);
+          const int unbound =
+              fallback::sscanf_s(input, "%d %s %d", &spare[0], roomy, 16u, &spare[1]);
+          if (mine != unbound && !errors_are_safe) {
+            ++skipped;
+            continue;
+          }
+          ++compared;
+          const int real =
+              real_scan(input, "%d %s %d", &their_numbers[0], theirs, size, &their_numbers[1]);
+          if (mine != real || memcmp(ours, theirs, sizeof(ours)) != 0 ||
+              our_numbers[0] != their_numbers[0] || our_numbers[1] != their_numbers[1]) {
+            if (++different <= 5) {
+              CHECK(false, L"sscanf_s of \"" << input << L"\" by \"%d %s %d\" into " << size
+                                             << L": msvcrt.dll gave " << real << L", the fallback "
+                                             << mine);
+            } else {
+              ++g_failures;
+            }
+          }
+        }
+      }
+      // The wide function, on one word.
+      for (const wchar_t* format : {L"%s", L"%3s", L"%[a-z]", L"%c", L"%hs"}) {
+        for (const wchar_t* input : {L"hello world", L"abc", L"", L" lead", L"x"}) {
+          for (const unsigned int size : {1u, 2u, 4u, 8u}) {
+            wchar_t ours[8], theirs[8], roomy[8];
+            for (int i = 0; i < 8; ++i) {
+              ours[i] = theirs[i] = roomy[i] = L'#';
+            }
+            const int mine    = fallback::swscanf_s(input, format, ours, size);
+            const int unbound = fallback::swscanf_s(input, format, roomy, 8u);
+            if (mine != unbound && !errors_are_safe) {
+              ++skipped;
+              continue;
+            }
+            ++compared;
+            const int real = real_wide_scan(input, format, theirs, size);
+            if (mine != real || memcmp(ours, theirs, sizeof(ours)) != 0) {
+              if (++different <= 5) {
+                CHECK(false, L"swscanf_s of \"" << input << L"\" by \"" << format << L"\" into "
+                                                << size << L": msvcrt.dll gave " << real
+                                                << L", the fallback " << mine);
+              } else {
+                ++g_failures;
+              }
+            }
+          }
+        }
+      }
+      std::wcout << L"    sscanf_s, swscanf_s: " << compared << L" cases compared with msvcrt.dll, "
+                 << different << L" different (" << skipped << L" not tried)" << std::endl;
+    }
+    if (set_handler != nullptr) {
+      set_handler(previous);
+    }
+  }
+
  #endif // defined(WINWRAP_STATIC)
 
 } // namespace
@@ -1575,11 +1944,13 @@ void RunCrtTests() {
   TestCrtSecure();
   TestCrtSecureMore();
   TestCrtSecureStreams();
+  TestCrtSecureScan();
  #if defined(WINWRAP_STATIC)
   // The fallbacks themselves, which only the static form can name.
   TestCrtSecureFallbacks();
   TestCrtSecureMoreFallbacks();
   TestCrtSecureStreamsFallbacks();
+  TestCrtSecureScanFallbacks();
  #endif
 #endif
 }

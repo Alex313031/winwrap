@@ -162,13 +162,15 @@ They are redirected in the static form, and a `winwrap.dll` built by
 | `_wgetenv_s` | Vista | `_wgetenv` and a copy, with the size reported |
 | `qsort_s` | Vista | A heap sort of winwrap's own, since the runtime's `qsort` cannot carry the context pointer |
 | `bsearch_s` | Vista | The runtime's own loop |
+| `sscanf_s`, `swscanf_s`, `_snscanf_s`, `_snwscanf_s` | Vista | The runtime's own `sscanf` or `swscanf`, one directive at a time, with the buffer size that `%s`, `%c` and `%[` take read and enforced by winwrap |
+| `fscanf_s`, `fwscanf_s`, `scanf_s`, `wscanf_s` | Vista | The same over `fscanf` or `fwscanf` |
 
 MinGW's own runtime already supplies a number of others on XP, among them
 `memcpy_s`, `memmove_s`, `sprintf_s`, `vsprintf_s`, `wcstok_s`, `strerror_s`
 and `getenv_s`, and those are left to it.
 
-The formatting functions are in `src/msvcrt/printf.cc` and the rest in
-`src/msvcrt/crt_secure.cc`.
+The formatting functions are in `src/msvcrt/printf.cc`, the scanning ones in
+`src/msvcrt/scanf.cc` and the rest in `src/msvcrt/crt_secure.cc`.
 
 None of them calls an invalid parameter handler, because XP's `msvcrt.dll`
 has none. See [INCOMPLETE_FUNCS.md](INCOMPLETE_FUNCS.md).

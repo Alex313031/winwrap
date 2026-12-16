@@ -365,6 +365,15 @@ shared with nobody. `freopen_s` and `_wfreopen_s` are the exception: XP's
 either way; elements that compare equal can end up in a different order
 from the one the real function leaves them in, which no caller may rely on.
 
+`sscanf_s` and the other scanning functions read with XP's own `sscanf`,
+`swscanf`, `fscanf` and `fwscanf`, one directive of the format at a time, so
+a number or a set means what it means to XP's runtime. The size that follows
+the buffer of a `%s`, `%c` or `%[` is read and enforced by winwrap: text that
+does not fit empties the buffer and ends the scan there, and the result is
+the count of what was assigned before it. From a stream, the characters of a
+word that turned out too long have been read. The real functions have no
+`va_list` forms in `msvcrt.dll`, so there is no `vsscanf_s` here either.
+
 `_wsplitpath_s` and `_splitpath_s` keep a `\\?\` prefix as part of the
 directory, which is what `msvcrt.dll` does from Windows 10. Vista's steps
 over the prefix and splits the rest.
