@@ -31,8 +31,9 @@
 // formatters -- which is how a Node build that never formats a date in a
 // non-default locale still cannot start on XP without them.
 
+#include "kernel32.h"
+
 #include "dispatch.h"
-#include "winwrap_base.h"
 
 namespace {
 

@@ -5,10 +5,14 @@
 // Thread functions. Fibers live in fibers.cc; everything else thread-shaped
 // belongs here.
 
-#include <intrin.h> // __cpuid
+#include "../kernel32.h"
 
 #include "dispatch.h"
-#include "winwrap_base.h"
+
+// After the two above, like every system header here: framework.h, which
+// they bring in, comes first. This comment is also what keeps a formatter
+// from sorting the line back to the top.
+#include <intrin.h> // __cpuid
 
 namespace {
 

@@ -66,9 +66,10 @@
 // so two threads opening their first dialogs together both end up with a
 // complete one and no lock is involved.
 
+#include "comctl32.h"
+
 #include "dispatch.h"
 #include "public/winwrap.h" // GetRealNTVersion
-#include "winwrap_base.h"
 
 namespace {
 

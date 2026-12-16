@@ -10,8 +10,9 @@
 // theme text, the tray icon rectangle -- and that is not what belongs here:
 // this file is for the functions a program imports from user32 itself.
 
+#include "user32.h"
+
 #include "dispatch.h"
-#include "winwrap_base.h"
 
 extern "C" {
 

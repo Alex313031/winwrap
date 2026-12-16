@@ -15,7 +15,7 @@
 #   2. src/base/static_redirects.cc and src/base/plain_names.cc are compiled. The
 #      MSVC builds assemble the generated .asm in place of both.
 #   3. src/msvcrt, the msvcrt.dll functions, is built and tested at all. No MSVC
-#      build compiles it: see src/msvcrt/crt_secure.h.
+#      build compiles it: see src/msvcrt/msvcrt.h.
 #
 # Nothing here is published. The build output is an artifact of the run and
 # that is all; the ci-build prerelease is the MSVC workflow's. The artifact

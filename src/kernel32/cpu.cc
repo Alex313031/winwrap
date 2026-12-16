@@ -4,8 +4,9 @@
 
 // System Information functions.
 
+#include "kernel32.h"
+
 #include "dispatch.h"
-#include "winwrap_base.h"
 
 namespace {
 

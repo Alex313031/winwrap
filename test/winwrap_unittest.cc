@@ -35,7 +35,7 @@
 // a function body it is ill-formed, and both gcc and clang reject it outright
 // rather than warning.
 //
-// Not in winwrap_base.h: that header declares the ww_* stand-ins, and this is not
+// Not in winwrap_common.h: that header declares the ww_* stand-ins, and this is not
 // one. See src/advapi32/registry.cc for why it exists as a separate entry point.
 extern "C" LSTATUS APIENTRY winwrap_RegGetValueFallbackW(HKEY hkey,
                                                          LPCWSTR lpSubKey,

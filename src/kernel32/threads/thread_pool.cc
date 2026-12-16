@@ -53,8 +53,9 @@
 // YY-Thunks reaches the same place by the same route and carries the same
 // warning against using its handles across modules.
 
+#include "../kernel32.h"
+
 #include "dispatch.h"
-#include "winwrap_base.h"
 
 namespace {
 

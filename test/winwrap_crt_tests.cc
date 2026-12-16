@@ -7,7 +7,7 @@
 //
 // winwrap has those only in a MinGW build against msvcrt.dll, which is what
 // WINWRAP_CRT_THUNKS says, so in every other build this file is RunCrtTests
-// doing nothing. See src/msvcrt/crt_secure.h for why.
+// doing nothing. See src/msvcrt/msvcrt.h for why.
 
 #include "winwrap_crt_tests.h"
 

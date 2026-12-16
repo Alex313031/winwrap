@@ -35,9 +35,10 @@
 // Still not recursive, and neither is the real one, so that is a match rather
 // than a compromise.
 
+#include "kernel32.h"
+
 #include "kernel32/threads/lock_family.h"
 #include "kernel32/threads/parking_lot.h"
-#include "winwrap_base.h"
 
 namespace {
 

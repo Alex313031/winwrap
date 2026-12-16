@@ -53,8 +53,9 @@
 //
 // EventWrite is still not here. Nothing has turned up that imports it.
 
+#include "advapi32.h"
+
 #include "dispatch.h"
-#include "winwrap_base.h"
 
 extern "C" {
 

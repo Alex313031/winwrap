@@ -21,8 +21,9 @@
 // So CreateFiberEx is here too, even though XP exports one, because the
 // version XP exports does not do what a caller asking for that flag needs.
 
+#include "../kernel32.h"
+
 #include "dispatch.h"
-#include "winwrap_base.h"
 
 #if !defined(FIBER_FLAG_FLOAT_SWITCH)
  #define FIBER_FLAG_FLOAT_SWITCH 0x1

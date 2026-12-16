@@ -194,14 +194,23 @@ SOURCES := \
 OBJECTS := $(addprefix $(OBJDIR)/,$(addsuffix .o,$(notdir $(SOURCES))))
 
 HEADERS := \
-	src/msvcrt/crt_secure.h \
+	src/advapi32/advapi32.h \
+	src/comctl32/comctl32.h \
+	src/dbghelp/dbghelp.h \
+	src/dwmapi/dwmapi.h \
+	src/iphlpapi/iphlpapi.h \
+	src/kernel32/kernel32.h \
+	src/msvcrt/msvcrt.h \
+	src/shell32/shell32.h \
+	src/user32/user32.h \
+	src/uxtheme/uxtheme.h \
 	src/base/dispatch.h \
 	src/base/framework.h \
 	src/kernel32/threads/lock_family.h \
 	src/kernel32/threads/parking_lot.h \
 	src/public/winwrap.h \
-	src/base/winwrap_base.h \
-	src/base/winwrap_version.h
+	src/base/winwrap_version.h \
+	src/winwrap_common.h
 
 STATICLIB := $(OUTDIR)/libwinwrap.a
 SHAREDLIB := $(OUTDIR)/winwrap.dll

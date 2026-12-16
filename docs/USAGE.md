@@ -199,7 +199,9 @@ caller already handles. A new one needs:
    (`src/kernel32`, `src/uxtheme`, ...), handing over to the system's own
    function wherever that exists. A new file has to be added to each build's
    source list, and a new directory to the rules in `Makefile`;
-2. its declaration in `src/base/winwrap_base.h`;
+2. its declaration in that directory's header, `src/<dll>/<dll>.h`
+   (`src/kernel32/kernel32.h`, ...). A new directory needs a header of its
+   own, included from `src/winwrap_common.h`;
 3. a `WINWRAP_REDIRECT(<Name>, <bytes>)` line in `src/base/static_redirects.cc`,
    where `<bytes>` is the x86 `__stdcall` argument size;
 4. an export line in `src/base/dll/winwrap.def`;
@@ -213,7 +215,7 @@ A function of `msvcrt.dll` rather than of Win32 goes in `src/msvcrt` and takes
 a `WINWRAP_REDIRECT_CRT(<name>)` line, with no byte count because it is
 `__cdecl`. Step 4 does not apply to it: the generator puts its export in the
 MinGW `.def` files, the only builds that have it. The header of
-`src/msvcrt/crt_secure.h` says which builds compile it.
+`src/msvcrt/msvcrt.h` says which builds compile it.
 
 Pull requests for new functions are welcome. Say which program needed it and
 which Windows you ran the unit tests on; a shim that has only been compiled is
@@ -282,13 +284,13 @@ Rarely wanted, and required by none of the above: the shims are reached through
 the import table, so you write `GetTickCount64` and winwrap owns the `__imp_`
 slot behind it.
 
-`winwrap_base.h`, which declares every implementation as `ww_<Win32Name>` with the
-exact signature of the function it stands in for, is **not** on a consumer's
+`src/winwrap_common.h`, which gathers the per-DLL headers that declare every
+implementation as `ww_<Win32Name>` with the exact signature of the function it stands in for, is **not** on a consumer's
 include path — `winwrap_public_config` exposes `src/public` and nothing else.
 That is deliberate, so the only names offered are ones meant to be written. If
 you genuinely need one — to test a shim, or to take winwrap's behaviour
 deliberately on a current OS — add `src` and `src/base` to your own include path and include
-`winwrap_base.h` directly. winwrap's own unit test does exactly that, in
+`winwrap_common.h` directly. winwrap's own unit test does exactly that, in
 `test/BUILD.gn`.
 
 ### Working examples

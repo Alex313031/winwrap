@@ -10,14 +10,14 @@
  #define _UNICODE
 #endif
 
-// WIN32_NO_STATUS around <windows.h>, as framework.h does it. winwrap_base.h below
+// WIN32_NO_STATUS around <windows.h>, as framework.h does it. winwrap_common.h below
 // reaches framework.h, which includes <ntstatus.h> for the full STATUS_* set;
 // if winnt.h has already defined its own subset of those, ntstatus.h redefines
 // every one -- twenty C4005 warnings per build. framework.h cannot prevent
 // that from where it sits, because by then <windows.h> is behind its include
 // guard. So the first include of it, which is this one, has to ask.
 //
-// <windows.h> still comes first rather than leaving it to winwrap_base.h: this
+// <windows.h> still comes first rather than leaving it to winwrap_common.h: this
 // file builds against the current SDK, and framework.h would otherwise set
 // _WIN32_WINNT to XP before the SDK headers were read.
 #ifdef _MSC_VER
@@ -85,7 +85,7 @@
 
 // clang-format off
 // winwrap's headers, comes last.
-#include <winwrap_base.h>
+#include <winwrap_common.h>
 #include <winwrap.h>
 #include <winwrap_version.h>
 // clang-format on

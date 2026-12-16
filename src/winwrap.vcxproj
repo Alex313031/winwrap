@@ -157,7 +157,17 @@
     <ClInclude Include="base\framework.h" />
     <ClInclude Include="kernel32\threads\lock_family.h" />
     <ClInclude Include="kernel32\threads\parking_lot.h" />
-    <ClInclude Include="base\winwrap_base.h" />
+    <ClInclude Include="advapi32\advapi32.h" />
+    <ClInclude Include="comctl32\comctl32.h" />
+    <ClInclude Include="dbghelp\dbghelp.h" />
+    <ClInclude Include="dwmapi\dwmapi.h" />
+    <ClInclude Include="iphlpapi\iphlpapi.h" />
+    <ClInclude Include="kernel32\kernel32.h" />
+    <ClInclude Include="msvcrt\msvcrt.h" />
+    <ClInclude Include="shell32\shell32.h" />
+    <ClInclude Include="user32\user32.h" />
+    <ClInclude Include="uxtheme\uxtheme.h" />
+    <ClInclude Include="winwrap_common.h" />
     <ClInclude Include="base\winwrap_version.h" />
     <ClInclude Include="public\winwrap.h" />
   </ItemGroup>

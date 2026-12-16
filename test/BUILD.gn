@@ -59,7 +59,7 @@ config("winwrap_unit_test_config") {
     defines += [ "WINWRAP_STATIC" ]
   }
 
-  # ../src for winwrap_base.h, which this includes with angle brackets, and
+  # ../src for winwrap_common.h, which this includes with angle brackets, and
   # ../src/public for winwrap.h. The second is what a consumer gets on
   # its own include path, and spelling it the same way here is deliberate: it
   # means the test would stop compiling if that header moved out from under

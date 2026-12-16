@@ -59,7 +59,7 @@
 // rather than a mixture. So these redirects are linked everywhere the rest
 // are, and nothing about them is XP-only.
 
-#include "winwrap_base.h"
+#include "../winwrap_common.h"
 
 #if defined(_M_IX86)
  #define WINWRAP_IMP_SYMBOL(name, bytes) "__imp__" #name "@" #bytes
@@ -383,7 +383,7 @@ WINWRAP_REDIRECT(GetCurrentProcessExplicitAppUserModelID, 4);
 // --- msvcrt.dll: the secure string functions, missing on XP ----------------
 //
 // A different DLL and a different calling convention from everything above,
-// and compiled only where msvcrt/crt_secure.h says they are wanted: a MinGW
+// and compiled only where msvcrt/msvcrt.h says they are wanted: a MinGW
 // build whose C runtime is msvcrt.dll. See that header for why no other build
 // imports these.
 //

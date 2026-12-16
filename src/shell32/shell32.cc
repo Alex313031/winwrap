@@ -11,9 +11,10 @@
 //   - SHGetKnownFolderPath. Vista.
 //   - Shell_NotifyIconW and Shell_NotifyIconGetRect, for tray icons.
 
+#include "shell32.h"
+
 #include "dispatch.h"
 #include "public/winwrap.h" // GetRealNTVersion
-#include "winwrap_base.h"
 
 // ---------------------------------------------------------------------------
 // Application User Model IDs

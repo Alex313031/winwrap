@@ -34,8 +34,8 @@
 #ifndef WINWRAP_KERNEL32_THREADS_LOCK_FAMILY_H_
 #define WINWRAP_KERNEL32_THREADS_LOCK_FAMILY_H_
 
-#include "framework.h"
-#include "winwrap_base.h"
+#include "../../base/framework.h"
+#include "../kernel32.h"
 
 namespace winwrap {
 

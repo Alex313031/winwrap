@@ -14,8 +14,9 @@
 // this, so winwrap.dll cannot load on XP without it, no matter what else
 // winwrap provides.
 
+#include "../kernel32.h"
+
 #include "dispatch.h"
-#include "winwrap_base.h"
 
 extern "C" {
 

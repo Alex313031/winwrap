@@ -8,7 +8,11 @@
 
 /* What plain_names_test.c offers the unit test: two Win32 functions called
  * through a table of their addresses rather than through their import slots.
- * See that file for why it is C. Needs <windows.h> first. */
+ * See that file for why it is C. */
+
+/* For ULONGLONG and DWORD, so that this header stands by itself wherever a
+ * formatter puts it among the includes. */
+#include <windows.h>
 
 #ifdef __cplusplus
 extern "C" {

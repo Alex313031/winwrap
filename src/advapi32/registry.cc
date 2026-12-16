@@ -24,8 +24,9 @@
 // Only the wide form is provided; nothing imports RegGetValueA, and an ANSI
 // variant would be a conversion wrapper over this.
 
+#include "advapi32.h"
+
 #include "dispatch.h"
-#include "winwrap_base.h"
 
 namespace {
 

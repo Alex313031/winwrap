@@ -26,7 +26,7 @@
 // Not a general-purpose API. It exists for srwlock.cc and
 // condition_variable.cc.
 
-#include "winwrap_base.h"
+#include "../kernel32.h"
 
 namespace winwrap {
 

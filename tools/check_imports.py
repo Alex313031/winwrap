@@ -75,7 +75,7 @@ ORDINAL_NAMES = {
 
 # The C runtime that is part of Windows. Its functions are covered only for
 # a MinGW build against it, and are listed by WINWRAP_REDIRECT_CRT; see
-# src/msvcrt/crt_secure.h. Kept apart from SYSTEM_DLLS because the names mean
+# src/msvcrt/msvcrt.h. Kept apart from SYSTEM_DLLS because the names mean
 # nothing in any other DLL: ucrtbase.dll exports a wcscpy_s too, and a program
 # importing that one is not missing anything.
 CRT_DLL = 'msvcrt.dll'

@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 // The secure string functions of msvcrt.dll, for the Windows whose msvcrt.dll
-// has none: XP and Server 2003. crt_secure.h says which build this is for.
+// has none: XP and Server 2003. msvcrt.h says which build this is for.
 //
 // Each function hands over to msvcrt.dll's own where there is one, as every
 // shim in winwrap does. The fallbacks are the algorithms of Microsoft's C
@@ -26,7 +26,7 @@
 // differs is that a program with such a bug carries on with an empty string
 // on XP where it would have stopped on Vista. See INCOMPLETE_FUNCS.md.
 
-#include "crt_secure.h"
+#include "msvcrt.h"
 
 #if defined(WINWRAP_CRT_THUNKS)
 

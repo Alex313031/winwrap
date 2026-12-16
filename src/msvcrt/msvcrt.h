@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef WINWRAP_MSVCRT_CRT_SECURE_H_
-#define WINWRAP_MSVCRT_CRT_SECURE_H_
+#ifndef WINWRAP_MSVCRT_MSVCRT_H_
+#define WINWRAP_MSVCRT_MSVCRT_H_
 
 // Thunks for msvcrt.dll, the "secure" _s suffixed variants of string and comparison functions.
 //
@@ -24,7 +24,7 @@
 // their import slots carry no byte count: __imp__wcscpy_s on x86. See
 // WINWRAP_REDIRECT_CRT in static_redirects.cc.
 
-#include "framework.h"
+#include "../base/framework.h"
 
 #if defined(__MINGW32__) && !defined(_UCRT)
  #define WINWRAP_CRT_THUNKS 1
@@ -279,4 +279,4 @@ namespace winwrap {
 // _CRT_SECURE_CPP_OVERLOAD_STANDARD_NAMES
 #endif // defined(WINWRAP_CRT_THUNKS)
 
-#endif // WINWRAP_MSVCRT_CRT_SECURE_H_
+#endif // WINWRAP_MSVCRT_MSVCRT_H_

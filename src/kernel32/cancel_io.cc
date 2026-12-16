@@ -38,8 +38,9 @@
 // XP it is a hang in everything but name. Queuing an APC does not help: a
 // thread blocked in a synchronous ReadFile is not in an alertable wait.
 
+#include "kernel32.h"
+
 #include "dispatch.h"
-#include "winwrap_base.h"
 
 extern "C" {
 

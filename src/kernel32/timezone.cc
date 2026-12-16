@@ -31,8 +31,9 @@
 // disable, so the box is the whole of what the field can mean there -- and it
 // is what ICU uses the field for, to decide the user wants a fixed offset.
 
+#include "kernel32.h"
+
 #include "dispatch.h"
-#include "winwrap_base.h"
 
 namespace {
 

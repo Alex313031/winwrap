@@ -34,9 +34,10 @@
 // synchronous Begin against an INIT_ONCE in state 3, or the reverse, fails
 // with ERROR_INVALID_PARAMETER rather than waiting.
 
+#include "../kernel32.h"
+
 #include "dispatch.h"
 #include "parking_lot.h"
-#include "winwrap_base.h"
 
 namespace {
 

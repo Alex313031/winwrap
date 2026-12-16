@@ -174,7 +174,7 @@ None of them calls an invalid parameter handler, because XP's `msvcrt.dll`
 has none. See [INCOMPLETE_FUNCS.md](INCOMPLETE_FUNCS.md).
 
 The fallbacks can be reached by themselves, as `winwrap::crt_fallback::<name>`
-in `src/msvcrt/crt_secure.h`. That is for the unit test, which runs them beside
+in `src/msvcrt/msvcrt.h`. That is for the unit test, which runs them beside
 the real functions on a Windows that has both and reports every case where
 the two disagree.
 

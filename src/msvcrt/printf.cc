@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 // The printf functions among msvcrt.dll's secure ones: the ones that format
-// into a buffer and the ones that format to a stream. crt_secure.h says
+// into a buffer and the ones that format to a stream. msvcrt.h says
 // which build this is for, and crt_secure.cc what the fallbacks do in place
 // of calling an invalid parameter handler.
 //
@@ -13,7 +13,7 @@
 // through a pointer taken from the arguments, or stop at a conversion it
 // does not know. See INCOMPLETE_FUNCS.md.
 
-#include "crt_secure.h"
+#include "msvcrt.h"
 
 #if defined(WINWRAP_CRT_THUNKS)
 

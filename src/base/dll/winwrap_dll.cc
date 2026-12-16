@@ -4,7 +4,7 @@
 
 // winwrap.dll functions
 
-#include "../winwrap_base.h"
+#include "../../winwrap_common.h"
 #include "../winwrap_version.h"
 
 #ifdef WINWRAP_STATIC

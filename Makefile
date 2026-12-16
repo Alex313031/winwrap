@@ -273,13 +273,23 @@ OBJECTS = \
 	$(OBJDIR)\plain_names.obj
 
 HEADERS = \
+	src\advapi32\advapi32.h \
+	src\comctl32\comctl32.h \
+	src\dbghelp\dbghelp.h \
+	src\dwmapi\dwmapi.h \
+	src\iphlpapi\iphlpapi.h \
+	src\kernel32\kernel32.h \
+	src\msvcrt\msvcrt.h \
+	src\shell32\shell32.h \
+	src\user32\user32.h \
+	src\uxtheme\uxtheme.h \
 	src\base\dispatch.h \
 	src\base\framework.h \
 	src\kernel32\threads\lock_family.h \
 	src\kernel32\threads\parking_lot.h \
 	src\public\winwrap.h \
-	src\base\winwrap_base.h \
-	src\base\winwrap_version.h
+	src\base\winwrap_version.h \
+	src\winwrap_common.h
 
 STATICLIB = $(OUTDIR)\winwrap.lib
 SHAREDLIB = $(OUTDIR)\winwrap.dll
@@ -490,7 +500,7 @@ $(SHAREDLIB): $(OBJECTS) $(OBJDIR)\winwrap_dll.obj $(OBJDIR)\winwrap.res src\bas
 # names one directory, so each directory of sources has its own; a new
 # directory under src needs one added here. The objects land flat in
 # $(OBJDIR), so no two sources may share a file name. src\msvcrt has no rule:
-# no MSVC build compiles it, see src\msvcrt\crt_secure.h.
+# no MSVC build compiles it, see src\msvcrt\msvcrt.h.
 {src\advapi32}.cc{$(OBJDIR)}.obj::
 	@if not exist $(OBJDIR) mkdir $(OBJDIR)
 	cl $(CXXFLAGS) $<
@@ -555,7 +565,7 @@ $(OBJDIR)\winwrap.res: src\base\dll\winwrap.rc src\base\winwrap_version.h
 # another freely, so tracking it per file would be precision without value.
 #
 # winwrap_dll.obj needs its own line: it is built only in the shared form and
-# so is deliberately not in $(OBJECTS), which meant editing winwrap_base.h or
+# so is deliberately not in $(OBJECTS), which meant editing winwrap_common.h or
 # winwrap_version.h left a stale object linked into the DLL.
 $(OBJECTS): $(HEADERS)
 $(OBJDIR)\winwrap_dll.obj: $(HEADERS)

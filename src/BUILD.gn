@@ -70,6 +70,7 @@ config("winwrap_private_config") {
 # DLL imports from kernel32 the very functions it exists to supply, and fails
 # to load on XP before any of this runs.
 _winwrap_sources = [
+  "advapi32/advapi32.h",
   "advapi32/etw.cc",
   "advapi32/registry.cc",
   "base/dispatch.cc",
@@ -78,12 +79,17 @@ _winwrap_sources = [
   "base/framework.h",
   "base/plain_names.cc",
   "base/static_redirects.cc",
-  "base/winwrap_base.h",
+  "winwrap_common.h",
   "base/winwrap_version.h",
+  "comctl32/comctl32.h",
   "comctl32/task_dialog.cc",
+  "dbghelp/dbghelp.h",
   "dbghelp/dbghelp.cc",
+  "dwmapi/dwmapi.h",
   "dwmapi/dwm.cc",
+  "iphlpapi/iphlpapi.h",
   "iphlpapi/interfaces.cc",
+  "kernel32/kernel32.h",
   "kernel32/app_restart.cc",
   "kernel32/cancel_io.cc",
   "kernel32/cpu.cc",
@@ -110,8 +116,15 @@ _winwrap_sources = [
   "kernel32/tick_count.cc",
   "kernel32/timezone.cc",
   "public/winwrap.h",
+
+  # Declarations only, and none outside a MinGW build against msvcrt.dll;
+  # winwrap_common.h includes it everywhere. The sources are not built here.
+  "msvcrt/msvcrt.h",
+  "shell32/shell32.h",
   "shell32/shell32.cc",
+  "user32/user32.h",
   "user32/user32.cc",
+  "uxtheme/uxtheme.h",
   "uxtheme/uxtheme.cc",
 ]
 

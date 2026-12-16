@@ -29,9 +29,10 @@
 // including the timeout, because the caller is entitled to hold it on return
 // whatever the result was.
 
+#include "../kernel32.h"
+
 #include "lock_family.h"
 #include "parking_lot.h"
-#include "winwrap_base.h"
 
 namespace {
 

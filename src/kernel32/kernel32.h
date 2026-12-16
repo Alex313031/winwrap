@@ -2,37 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef WINWRAP_BASE_WINWRAP_BASE_H_
-#define WINWRAP_BASE_WINWRAP_BASE_H_
+#ifndef WINWRAP_KERNEL32_KERNEL32_H_
+#define WINWRAP_KERNEL32_KERNEL32_H_
 
-// winwrap provides implementations of Win32 functions that do not exist on the
-// older Windows versions this fork targets, so a binary compiled against a
-// current SDK still loads there. A statically imported symbol the target OS
-// does not export is fatal at load, before any of our code runs, which is why
-// per-call-site workarounds cannot solve it.
-//
-// Nothing here calls the function it replaces, and nothing here uses an API
-// newer than Windows XP -- winwrap has to run on the oldest target itself.
-//
-// Each implementation is named winwrap_<Win32Name> and keeps the exact
-// signature of the function it stands in for, so the redirect in
-// static_redirects.cc is a plain assignment with no casting.
+#include "../base/framework.h"
 
-// Deliberately not public/winwrap.h. This header is the shims, and the
-// three functions in that one are winwrap's own API; nothing here calls them,
-// so including it would only re-export a consumer header through a private one
-// and give two paths to the same declarations.
-#include "framework.h"
-#include "winwrap_version.h"
-
-// NET_LUID, for the two iphlpapi shims. After framework.h, whose <windows.h>
-// it assumes; small, not version-gated, and present in MinGW's headers too.
-#include <ifdef.h>
-
-// The msvcrt.dll functions, which are not Win32 and have a header of their
-// own. It declares nothing unless this is a MinGW build against msvcrt.dll.
-#include "msvcrt/crt_secure.h"
-
+// The functions winwrap stands in for from kernel32.dll, each named
+// ww_<Win32Name> with the signature of the function it replaces.
 extern "C" {
 
 // --- Tick count ------------------------------------------------------------
@@ -112,11 +88,8 @@ BOOL WINAPI ww_QueryThreadCycleTime(HANDLE ThreadHandle, PULONG64 CycleTime);
 DWORD WINAPI ww_GetThreadId(HANDLE Thread);
 
 // --- Process-wide state ----------------------------------------------------
-// Both Vista+. GetErrorMode reads what the kernel already tracks;
-// SetProcessDPIAware reports success because XP has no DPI virtualisation to
-// opt out of. See user32/user32.cc.
+// GetErrorMode: Vista+. Reads what the kernel already tracks. See process.cc.
 UINT WINAPI ww_GetErrorMode(void);
-BOOL WINAPI ww_SetProcessDPIAware(void);
 // FlushProcessWriteBuffers: Vista+. The interprocessor interrupt is provoked
 // by revoking write access to a page; see process.cc.
 VOID WINAPI ww_FlushProcessWriteBuffers(void);
@@ -134,18 +107,7 @@ BOOL WINAPI ww_QueryFullProcessImageNameW(HANDLE hProcess,
 // timezone.cc.
 DWORD WINAPI ww_GetDynamicTimeZoneInformation(PDYNAMIC_TIME_ZONE_INFORMATION pTimeZoneInformation);
 
-// --- Registry --------------------------------------------------------------
-// Vista+. RegQueryValueEx plus a type filter, guaranteed string termination
-// and environment expansion. See registry.cc.
-LSTATUS APIENTRY ww_RegGetValueW(HKEY hkey,
-                                 LPCWSTR lpSubKey,
-                                 LPCWSTR lpValue,
-                                 DWORD dwFlags,
-                                 LPDWORD pdwType,
-                                 PVOID pvData,
-                                 LPDWORD pcbData);
-
-// --- Miscellaneous ---------------------------------------------------------
+// --- Application restart ----------------------------------------------------
 // RegisterApplicationRestart is Vista+ and always fails: XP has no Restart
 // Manager to register with.
 HRESULT WINAPI ww_RegisterApplicationRestart(PCWSTR pwzCommandline, DWORD dwFlags);
@@ -310,55 +272,6 @@ int WINAPI ww_GetCurrencyFormatEx(LPCWSTR lpLocaleName,
                                   LPWSTR lpCurrencyStr,
                                   int cchCurrency);
 
-// --- ETW manifest-based providers ------------------------------------------
-// advapi32. Not emulable -- XP's ETW has no manifest-based half at all -- so
-// all four of these always fail. See etw.cc for why, and for the one sibling,
-// EventWrite, that is not here.
-//
-// EventWriteTransfer is Vista+; EventSetInformation did not arrive until
-// Windows 8, so Vista and Windows 7 need the second and not the first.
-//
-// evntprov.h is gated in its entirety on WINVER >= 0x0600, so REGHANDLE comes
-// from here. Repeating a typedef with the same type is legal, which matters
-// because WINVER is not something winwrap controls in every build that
-// consumes it -- so this is correct whether or not that gate happened to be
-// open. The width is not cosmetic: REGHANDLE is 64 bits on both
-// architectures, and that is what makes the x86 stdcall argument size 28
-// rather than 24.
-typedef ULONGLONG REGHANDLE;
-
-// The two descriptor pointers are deliberately opaque. winwrap never reads
-// either -- it forwards them or fails -- so transcribing EVENT_DESCRIPTOR and
-// EVENT_DATA_DESCRIPTOR would be surface with no behaviour behind it, and a
-// pointer is a pointer as far as the ABI is concerned.
-ULONG WINAPI ww_EventWriteTransfer(REGHANDLE RegHandle,
-                                   const void* EventDescriptor,
-                                   LPCGUID ActivityId,
-                                   LPCGUID RelatedActivityId,
-                                   ULONG UserDataCount,
-                                   const void* UserData);
-
-// InformationClass is an int rather than EVENT_INFO_CLASS for the same reason
-// the descriptors above are void*: winwrap never reads it. Declaring it as the
-// enum would mean transcribing evntprov.h's definition here, and a second
-// typedef of an enum is not the harmless repetition that REGHANDLE's is -- it
-// would collide wherever the real header is visible. An enum is int-sized, so
-// the ABI is identical either way, and the x86 stdcall size is 20: eight for
-// REGHANDLE, four each for the rest.
-ULONG WINAPI ww_EventSetInformation(REGHANDLE RegHandle,
-                                    int InformationClass,
-                                    void* EventInformation,
-                                    ULONG InformationLength);
-
-// EventRegister and EventUnregister: Vista+. Registration fails with
-// ERROR_NOT_SUPPORTED and a zero handle, which the other three then refuse.
-// EnableCallback is a PENABLECALLBACK, opaque here like the descriptors.
-ULONG WINAPI ww_EventRegister(LPCGUID ProviderId,
-                              PVOID EnableCallback,
-                              PVOID CallbackContext,
-                              REGHANDLE* RegHandle);
-ULONG WINAPI ww_EventUnregister(REGHANDLE RegHandle);
-
 // --- I/O completion ports --------------------------------------------------
 // Both Vista+. OVERLAPPED_ENTRY needs no declaration here: minwinbase.h
 // defines it next to OVERLAPPED with no version gate at all, so it is present
@@ -436,78 +349,6 @@ PVOID WINAPI ww_FlsGetValue(DWORD dwFlsIndex);
 BOOL WINAPI ww_FlsSetValue(DWORD dwFlsIndex, PVOID lpFlsData);
 BOOL WINAPI ww_FlsFree(DWORD dwFlsIndex);
 
-// --- Explicit Application User Model IDs -----------------------------------
-// shell32, Windows 7+, and the one part of winwrap's surface that is reached
-// through a delay import rather than a static one -- so the symptom is a crash
-// on first call rather than a failure to load. Electron calls both
-// unconditionally from shell/common/application_info_win.cc.
-//
-// These are declared here rather than taken from shobjidl.h because winwrap's
-// own sources compile at _WIN32_WINNT=0x0501, where the SDK hides them.
-HRESULT WINAPI ww_SetCurrentProcessExplicitAppUserModelID(PCWSTR AppID);
-HRESULT WINAPI ww_GetCurrentProcessExplicitAppUserModelID(PWSTR* AppID);
-
-// --- Known folders ---------------------------------------------------------
-// SHGetKnownFolderPath: shell32, Vista+. Maps the folder IDs XP has a CSIDL
-// for onto SHGetFolderPathW; see shell32.cc, including for why this is
-// the one shim that loads a library.
-//
-// `rfid` is REFKNOWNFOLDERID, spelled out because the typedef lives in
-// shtypes.h, which nothing else here needs. A KNOWNFOLDERID is a GUID.
-HRESULT WINAPI ww_SHGetKnownFolderPath(const GUID& rfid,
-                                       DWORD dwFlags,
-                                       HANDLE hToken,
-                                       PWSTR* ppszPath);
-
-// --- Symbol search path ----------------------------------------------------
-// dbghelp 6.3, the one Vista ships; XP's dbghelp 5.1 has only the ANSI forms,
-// which these convert to and from. V8 treats a failure of either as a failure
-// to initialise symbols, so without them nothing is symbolised on XP. See
-// dbghelp.cc, including for which dbghelp.dll they call into.
-BOOL WINAPI ww_SymGetSearchPathW(HANDLE hProcess, PWSTR SearchPath, DWORD SearchPathLength);
-BOOL WINAPI ww_SymSetSearchPathW(HANDLE hProcess, PCWSTR SearchPath);
-
-// --- Network interfaces ----------------------------------------------------
-// iphlpapi, Vista+. An index to a NET_LUID and a NET_LUID to its name, which
-// together are libuv's uv_if_indextoname(). XP has no LUIDs; one is made from
-// the interface's type and index. See interfaces.cc.
-//
-// NET_LUID comes from ifdef.h, included at the top of this file. Naming the
-// union by its tag instead would have spared the include, and did until this
-// was built with MinGW, whose ifdef.h gives the same typedef a different tag.
-DWORD WINAPI ww_ConvertInterfaceIndexToLuid(ULONG InterfaceIndex, NET_LUID* InterfaceLuid);
-DWORD WINAPI ww_ConvertInterfaceLuidToNameW(const NET_LUID* InterfaceLuid,
-                                            PWSTR InterfaceName,
-                                            SIZE_T Length);
-
-// --- Notification area icons -----------------------------------------------
-// Shell_NotifyIconW exists everywhere; XP's rejects the NOTIFYICONDATAW size
-// Vista introduced, which is the size a current SDK gives every caller.
-// Shell_NotifyIconGetRect is Windows 7's and answers with the notification
-// area's rectangle where the system cannot say. See shell32.cc.
-//
-// Both structures by tag: shellapi.h is not included here, and the second is
-// not declared at all below _WIN32_WINNT 0x0601.
-struct _NOTIFYICONDATAW;
-struct _NOTIFYICONIDENTIFIER;
-BOOL WINAPI ww_Shell_NotifyIconW(DWORD dwMessage, struct _NOTIFYICONDATAW* lpData);
-HRESULT WINAPI ww_Shell_NotifyIconGetRect(const struct _NOTIFYICONIDENTIFIER* identifier,
-                                          RECT* iconLocation);
-
-// --- Task dialogs ----------------------------------------------------------
-// comctl32 version 6, Vista. Where the system has none, a modal dialog built
-// from user32's own controls: the texts, the icon, common and custom buttons,
-// radio buttons, the checkbox and the callback. See task_dialog.cc, and
-// INCOMPLETE_FUNCS.md for what it leaves out.
-//
-// By tag, as above: commctrl.h is not included here and does not declare the
-// structure below NTDDI_VISTA.
-struct _TASKDIALOGCONFIG;
-HRESULT WINAPI ww_TaskDialogIndirect(const struct _TASKDIALOGCONFIG* pTaskConfig,
-                                     int* pnButton,
-                                     int* pnRadioButton,
-                                     BOOL* pfVerificationFlagChecked);
-
 // --- Loading libraries -----------------------------------------------------
 // In every Windows. Redirected for the flags an older one refuses: the
 // LOAD_LIBRARY_SEARCH_ family, which is Windows 8's and reached Vista and 7
@@ -516,68 +357,6 @@ HRESULT WINAPI ww_TaskDialogIndirect(const struct _TASKDIALOGCONFIG* pTaskConfig
 // refuses. See loader.cc.
 HMODULE WINAPI ww_LoadLibraryExW(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags);
 
-// --- Visual styles ---------------------------------------------------------
-// uxtheme, Vista. XP has visual styles and DrawThemeText, which is what this
-// is below Vista, with the caller's font and colour honoured by drawing the
-// text directly. See uxtheme.cc, and INCOMPLETE_FUNCS.md for the options it
-// leaves out.
-//
-// HANDLE for the HTHEME it is, and the options by tag: uxtheme.h is not
-// included here.
-struct _DTTOPTS;
-HRESULT WINAPI ww_DrawThemeTextEx(HANDLE hTheme,
-                                  HDC hdc,
-                                  int iPartId,
-                                  int iStateId,
-                                  LPCWSTR pszText,
-                                  int cchText,
-                                  DWORD dwTextFlags,
-                                  LPRECT pRect,
-                                  const struct _DTTOPTS* pOptions);
-
-// The buffered animation functions, also Vista. XP has nothing that fades a
-// control between states, and these say so in the terms their callers handle:
-// no animation is running and none starts, so the caller draws directly.
-//
-// HANDLE for HANIMATIONBUFFER and int for BP_BUFFERFORMAT, and the two
-// structures by tag, for the reason given above.
-struct _BP_PAINTPARAMS;
-struct _BP_ANIMATIONPARAMS;
-HRESULT WINAPI ww_GetThemeTransitionDuration(HANDLE hTheme,
-                                             int iPartId,
-                                             int iStateIdFrom,
-                                             int iStateIdTo,
-                                             int iPropId,
-                                             DWORD* pdwDuration);
-HANDLE WINAPI ww_BeginBufferedAnimation(HWND hwnd,
-                                        HDC hdcTarget,
-                                        const RECT* prcTarget,
-                                        int dwFormat,
-                                        struct _BP_PAINTPARAMS* pPaintParams,
-                                        struct _BP_ANIMATIONPARAMS* pAnimationParams,
-                                        HDC* phdcFrom,
-                                        HDC* phdcTo);
-HRESULT WINAPI ww_EndBufferedAnimation(HANDLE hbpAnimation, BOOL fUpdateTarget);
-BOOL WINAPI ww_BufferedPaintRenderAnimation(HWND hwnd, HDC hdcTarget);
-HRESULT WINAPI ww_BufferedPaintStopAllAnimations(HWND hwnd);
-
-// --- Desktop Window Manager ------------------------------------------------
-// dwmapi, Vista. XP has no dwmapi.dll, so these are first of all what lets a
-// program that imports them start. See dwm.cc.
-//
-// The colorization colour is the active title bar's below Vista: the
-// nearest thing XP has to an accent colour.
-HRESULT WINAPI ww_DwmGetColorizationColor(DWORD* pcrColorization, BOOL* pfOpaqueBlend);
-// Always fails below Vista, as it does wherever composition is off.
-HRESULT WINAPI ww_DwmSetWindowAttribute(HWND hwnd,
-                                        DWORD dwAttribute,
-                                        LPCVOID pvAttribute,
-                                        DWORD cbAttribute);
-
-#ifdef WINWRAP_DLL
-HRESULT CALLBACK DllGetVersion(DLLVERSIONINFO* pDvi);
-#endif // WINWRAP_DLL
-
 } // extern "C"
 
-#endif // WINWRAP_BASE_WINWRAP_BASE_H_
+#endif // WINWRAP_KERNEL32_KERNEL32_H_

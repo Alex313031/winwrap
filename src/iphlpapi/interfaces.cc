@@ -28,8 +28,9 @@
 // Like shell32.cc, and for the same reason, this loads its library rather
 // than probing for it: consumers delay-import iphlpapi. See dispatch.h.
 
+#include "iphlpapi.h" // And through it <ifdef.h>, for NET_LUID.
+
 #include "dispatch.h"
-#include "winwrap_base.h" // And through it <ifdef.h>, for NET_LUID.
 
 namespace {
 

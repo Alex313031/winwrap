@@ -39,8 +39,9 @@
 // Holding the reference also means a later load by name can only ever find
 // this same copy.
 
+#include "dbghelp.h"
+
 #include "dispatch.h"
-#include "winwrap_base.h"
 
 namespace {
 
