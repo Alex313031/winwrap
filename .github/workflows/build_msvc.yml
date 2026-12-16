@@ -35,6 +35,9 @@ name: Build Winwrap (MSVC)
 
 on:
   workflow_dispatch:
+  # So that all.yml can run this beside the MinGW workflow. A caller has to
+  # grant contents: write, for the publish job.
+  workflow_call:
 
 permissions:
   contents: read
@@ -53,6 +56,9 @@ jobs:
     # again. Visual Studio 2022 is what this is for.
     runs-on: windows-2022
     timeout-minutes: 60
+    # The short revision, for the publish job to find the artifact by.
+    outputs:
+      short: ${{ steps.rev.outputs.short }}
 
     steps:
       - name: Checkout winwrap
@@ -360,14 +366,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # By pattern rather than by name, so this does not need the build job's
-      # short-sha output plumbed through as a job output.
+      # By its exact name and not by a pattern: when all.yml runs this beside
+      # the MinGW workflow, that one's winwrap-mingw-<sha> is an artifact of
+      # the same run, and a pattern would take it too and lay MinGW binaries
+      # over these.
       - name: Download build output
         uses: actions/download-artifact@v4
         with:
           path: out
-          pattern: winwrap-*
-          merge-multiple: true
+          name: winwrap-${{ needs.build.outputs.short }}
 
       # One zip per flavour, with fixed names. Release assets are served as
       # uploaded -- unlike artifacts, GitHub does not re-zip them -- so unlike

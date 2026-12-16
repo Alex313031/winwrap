@@ -1,0 +1,39 @@
+# Runs both CI builds, the MSVC one and the MinGW one, side by side in one
+# run, for the times when a change should be checked against every toolchain
+# before it goes anywhere.
+#
+# Manual only, like the two it runs and for the same reason. It adds nothing
+# of its own: each is called as it stands, so what a job does and why is in
+# build_msvc.yml and build_mingw.yml, and either can still be run alone.
+#
+# The two do not wait for each other and neither stops the other. A failure
+# in one leaves the other to finish, since which of the two toolchains a
+# change breaks is the thing this is run to find out.
+#
+# Run from main, this publishes the ci-build prerelease exactly as the MSVC
+# workflow does by itself, once the MSVC tests have passed. The MinGW side
+# publishes nothing either way.
+
+name: Build Winwrap (All)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  msvc:
+    name: MSVC
+    uses: ./.github/workflows/build_msvc.yml
+    # A called workflow cannot have more than its caller grants, and the MSVC
+    # one's publish job writes the ci-build release. Its build job still asks
+    # for read alone.
+    permissions:
+      contents: write
+
+  mingw:
+    name: MinGW
+    uses: ./.github/workflows/build_mingw.yml
+    permissions:
+      contents: read
