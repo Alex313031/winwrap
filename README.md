@@ -1,8 +1,9 @@
 # winwrap <img src="assets/logo.png" height="40"/>
 
-A Win32 support library for legacy Windows. It lets a program built with a
+Winwrap is a Win32 wrapper library for legacy Windows. It lets a program built with a
 current compiler and SDK start and run on Windows XP and Vista, by supplying
-the Win32 functions those systems do not have.
+the Win32/CRT functions those systems do not have. A few of them are missing
+from Windows 7 as well, and winwrap supplies those there too.
 
 This is similar to [Supermium's](https://www.supermium.net/)
 [`progwrp.dll`](https://github.com/win32ss/supermium/blob/bf7e71c95f9a5a9a3ae5206ef8274633255de50b/.github/README.md#this-supermium-component-receives-enhancements-and-improvements-from-time-to-time-primarily-for-operating-systems-prior-to-windows-vista).
@@ -64,7 +65,7 @@ build the library itself, see [BUILDING.md](docs/BUILDING.md).
 ## Documentation
 
 | Document | What it covers |
-|---|---|
+|----------|----------------|
 | [USAGE.md](docs/USAGE.md) | Linking winwrap into your own program, checking the result, porting a new program, the extra functions winwrap offers |
 | [BUILDING.md](docs/BUILDING.md) | Building the library with each build system, and how the redirection works |
 | [FUNCTION_LIST.md](docs/FUNCTION_LIST.md) | Every function winwrap supplies, and the first Windows that has it natively |
@@ -74,12 +75,8 @@ build the library itself, see [BUILDING.md](docs/BUILDING.md).
 ## Layout
 
 | Path | Contents |
-|---|---|
-| `src/<dll>/` | The replacements, in a directory named after the DLL each function belongs to: `kernel32`, `advapi32`, `shell32`, `user32`, `comctl32`, `uxtheme`, `dwmapi`, `iphlpapi`, `dbghelp`, `msvcrt`. |
-| `src/base/` | What they share: the run-time lookup of the real functions, the redirect table, the internal header. |
-| `src/base/dll/` | What only the DLL form needs. See its [README](src/base/dll/README.md). |
-| `src/asm/` | The redirect table for MSVC, generated. See its [README](src/asm/README.md). |
-| `src/public/` | `winwrap.h`, the header for the few extra functions a program may call directly. |
+|------|----------|
+| `src/` | The implementation itself, see [src/README.md](src/README.md). |
 | `test/` | The unit tests, which compare a function with the system's own where the system has it. |
 | `tools/` | `check_imports.py`, and `gen_forwarders.py`, which generates the `.asm` and `.def` files. See the notes at the top of each `.py` file. |
 
