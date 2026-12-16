@@ -5164,38 +5164,113 @@ namespace {
 
 #endif // defined(WINWRAP_CRT_THUNKS)
 
+  // Where std::wcout writes: straight to the console as UTF-16, or to
+  // whatever else stdout is, a file, a pipe, the log of a CI run, as UTF-8.
+  //
+  // The C runtime is left out of it because no one way through it works in
+  // every runtime this test is built against. Left alone, std::wcout converts
+  // through the C locale, which is ASCII-only: a path or locale name with a
+  // character outside ASCII does not merely print wrong, it fails the
+  // conversion, sets badbit and silences every later line, so a non-English
+  // user profile would hide most of the run. _setmode with _O_U16TEXT cures
+  // that in the UCRT, is refused by msvcrt.dll before Vista, and from Vista
+  // makes msvcrt.dll stop after the first write to a console. And redirected,
+  // it is UTF-16 in a log that is read as UTF-8.
+  //
+  // Text goes out at each end of line and at each flush, so a line is on the
+  // screen before the test it announces can hang or crash. A write never
+  // fails as far as the stream is told: losing output is better than losing
+  // all of it from there on.
+  class WinOutput : public std::wstreambuf {
+   public:
+    WinOutput() : handle_(::GetStdHandle(STD_OUTPUT_HANDLE)) {
+      DWORD mode  = 0;
+      is_console_ = ::GetConsoleMode(handle_, &mode) != FALSE;
+      ::InitializeCriticalSection(&lock_);
+    }
+
+   protected:
+    int_type overflow(int_type ch) override {
+      if (!traits_type::eq_int_type(ch, traits_type::eof())) {
+        const wchar_t one = traits_type::to_char_type(ch);
+        xsputn(&one, 1);
+      }
+      return traits_type::not_eof(ch);
+    }
+
+    std::streamsize xsputn(const wchar_t* text, std::streamsize count) override {
+      ::EnterCriticalSection(&lock_);
+      bool line_ended = false;
+      for (std::streamsize i = 0; i < count; ++i) {
+        if (text[i] == L'\n') {
+          pending_ += L'\r';
+          line_ended = true;
+        }
+        pending_ += text[i];
+      }
+      if (line_ended) {
+        Write();
+      }
+      ::LeaveCriticalSection(&lock_);
+      return count;
+    }
+
+    int sync() override {
+      ::EnterCriticalSection(&lock_);
+      Write();
+      ::LeaveCriticalSection(&lock_);
+      return 0;
+    }
+
+   private:
+    // Called with the lock held.
+    void Write() {
+      if (is_console_) {
+        // In pieces, since one call takes only so much.
+        constexpr size_t kPiece = 4096;
+        for (size_t at = 0; at < pending_.size(); at += kPiece) {
+          const size_t left = pending_.size() - at;
+          DWORD written     = 0;
+          ::WriteConsoleW(handle_, pending_.data() + at,
+                          static_cast<DWORD>(left < kPiece ? left : kPiece), &written, nullptr);
+        }
+      } else if (!pending_.empty()) {
+        const int wide_length = static_cast<int>(pending_.size());
+        const int length = ::WideCharToMultiByte(CP_UTF8, 0, pending_.data(), wide_length, nullptr,
+                                                 0, nullptr, nullptr);
+        std::string bytes(static_cast<size_t>(length > 0 ? length : 0), '\0');
+        if (length > 0) {
+          ::WideCharToMultiByte(CP_UTF8, 0, pending_.data(), wide_length, &bytes[0], length,
+                                nullptr, nullptr);
+        }
+        for (size_t at = 0; at < bytes.size();) {
+          DWORD written = 0;
+          if (!::WriteFile(handle_, bytes.data() + at, static_cast<DWORD>(bytes.size() - at),
+                           &written, nullptr) ||
+              written == 0) {
+            break;
+          }
+          at += written;
+        }
+      }
+      pending_.clear();
+    }
+
+    HANDLE handle_;
+    bool is_console_ = false;
+    CRITICAL_SECTION lock_;
+    std::wstring pending_;
+  };
+
 } // namespace
 
 int wmain(int argc, WCHAR* argv[]) {
   // argc/argv unused for now.
   UNREFERENCED_PARAMETER(argc);
   UNREFERENCED_PARAMETER(argv);
-  // Send wide characters to the console as they are, instead of letting
-  // std::wcout convert them through the C locale, which is ASCII-only. This
-  // matters more than it looks: a path or locale name carrying a character
-  // outside ASCII does not merely print wrong, it fails the conversion, sets
-  // badbit and silences every later line -- so a non-English user profile
-  // would hide most of the run rather than one word of it. The narrow printf
-  // this replaced dropped the character and carried on, so without this the
-  // output is less robust than it used to be, not more.
-  //
-  // UTF-16 for a console, which is what it takes. UTF-8 for anything else:
-  // a file, a pipe, the log of a CI run, where UTF-16 reads as text with a
-  // NUL after every character. A runtime that knows neither mode, which is
-  // msvcrt.dll before Vista, refuses both and is left as it was.
-  const int out = ::_fileno(stdout);
-  ::_setmode(out, ::_isatty(out) ? _O_U16TEXT : _O_U8TEXT);
-
-#if defined(__MINGW32__) && !defined(_UCRT)
-  // msvcrt.dll, from Vista, which is the first to know these modes. Its
-  // stdout has no buffer when it is a console, and std::wcout writes one
-  // putwc at a time, which that runtime turns into two writes of one byte
-  // each. A write of an odd number of bytes is not valid in either mode, and
-  // the program stopped there with the first letter on the screen. With a
-  // buffer the bytes leave together at each std::endl, as wprintf's do.
-  // The size is even, so a full buffer never splits a character either.
-  ::setvbuf(stdout, nullptr, _IOFBF, 4096);
-#endif
+  // std::wcout goes through WinOutput, above, and not through the C runtime.
+  // Never deleted: std::wcout is flushed after everything here is gone.
+  std::wcout.rdbuf(new WinOutput);
 
   std::wcout << L"Winwrap Stress Tests" << std::endl;
   std::wcout << L"Built against winwrap v" << kWinWrapVer << std::endl;
