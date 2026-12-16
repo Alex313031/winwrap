@@ -486,16 +486,22 @@ wrong. `DwmSetWindowAttribute` says otherwise, as would
 
 ### `LoadLibraryExW`: the newer flags, in an older form
 
-Only where the system itself refuses a flag, which is XP for all of them and
-Vista and 7 without update KB2533623 for the `LOAD_LIBRARY_SEARCH_*` ones.
-Everywhere else the call is the system's and nothing here applies.
+Only where the system itself does not know a flag, which is XP and Server
+2003 for all of them and Vista and 7 without update KB2533623 for the
+`LOAD_LIBRARY_SEARCH_*` ones. Everywhere else the call is the system's and
+nothing here applies.
 
-A Windows that has the flags keeps its own answer, refusals included.
+The system is never handed a flag it does not know, because what it does
+with one differs: Server 2003 fails the call, and XP ignores the flag and
+loads by the standard search, current directory included, without a word.
+
+A Windows that has the search flags keeps its own answer, refusals included.
 Whether it has them is read from whether kernel32 exports `AddDllDirectory`,
-which arrived with them. The two Windows 10 flags
+which arrived with them. There the two Windows 10 flags
 (`LOAD_LIBRARY_SAFE_CURRENT_DIRS`, `LOAD_LIBRARY_SEARCH_SYSTEM32_NO_FORWARDER`)
-are taken off first and on their own, so that Windows 8, and Vista and 7 with
-the update, go on getting the flags they do know.
+are taken off only if the system refuses them, and on their own, so that
+Windows 8, and Vista and 7 with the update, go on getting the flags they do
+know.
 
 A bare name is loaded by its full path from each directory the flags name:
 the application's for `_APPLICATION_DIR`, the system's for `_SYSTEM32`, both
@@ -522,13 +528,16 @@ for a full path, so the search flags come off and the load goes ahead.
 
 `LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE` and `LOAD_LIBRARY_AS_IMAGE_RESOURCE`
 are kept where the system knows them, which is Vista and 7 without the
-update, and on XP become `LOAD_LIBRARY_AS_DATAFILE`. Resources load as before. The first no
+update, and on XP and Server 2003 become `LOAD_LIBRARY_AS_DATAFILE`. Which
+it is is found by trying one of them, once, on `cmd.exe` in the system
+directory, together with `LOAD_LIBRARY_AS_DATAFILE` so that nothing runs. Resources load as before. The first no
 longer keeps other programs from writing to the file while it is loaded, and
 the second gives a handle to a file mapped as data and not as an image, which
 matters only to code that reads the mapping itself.
 
-`LOAD_LIBRARY_REQUIRE_SIGNED_TARGET` is never retried: the call fails as the
-system failed it. `LoadLibraryExA` is not redirected.
+`LOAD_LIBRARY_REQUIRE_SIGNED_TARGET` is never taken off: the call fails as
+the system failed it, and on XP, which would ignore the flag and load the
+file unchecked, it fails with `ERROR_INVALID_PARAMETER` without being made. `LoadLibraryExA` is not redirected.
 
 ### `GetCurrentProcessorNumber`: a hint
 

@@ -7,28 +7,30 @@
 // The function is in every Windows. What is not is half of its flags: the
 // LOAD_LIBRARY_SEARCH_ family arrived with Windows 8 and came to Vista and 7
 // in update KB2533623, and the two "as a file" flags below came with Vista.
-// A Windows that does not know a flag does not ignore it. The call fails
-// with ERROR_INVALID_PARAMETER, and a program that asked for comctl32 from
-// the system directory, in the way it is now told to, gets nothing at all.
+// What a Windows does with a flag it does not know depends on the Windows.
+// Server 2003 fails the call with ERROR_INVALID_PARAMETER, and so do Vista
+// and 7 for the search flags. XP ignores the flag and loads by the standard
+// search, so a program that asked for a DLL from the system directory only
+// is given the one in the current directory and told nothing. Neither is an
+// answer, and the second cannot even be seen from the result. So what the
+// system knows is settled before it is asked, and it is never handed a flag
+// it does not know:
 //
-// So the system is asked first, exactly as the caller asked. Only when it
-// refuses with that error, and one of these flags was set, is anything else
-// tried, and then in stages, each taking off no more than it has to:
-//
-//   1. The two Windows 10 flags come off, and the system is asked again.
-//      Windows 8, and Vista and 7 with the update, refuse those two and
-//      accept the rest, and must go on getting the rest.
-//   2. If kernel32 has AddDllDirectory, it stops there and the failure is
-//      the caller's. That export arrived together with the search flags and
-//      is how Microsoft says to test for them. A Windows that has the flags
-//      and still says "invalid parameter" means it: the flags were combined
-//      wrongly, or LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR was given a relative
-//      name. Retrying that without the flags would load, from the current
-//      directory or PATH, what a current Windows refuses to load at all.
-//   3. Otherwise the search flags are carried out by hand, as below, with
-//      the "as a file" flags left on: Vista and 7 without the update know
-//      those.
-//   4. Only if that is refused in turn do the "as a file" flags come off.
+//   - The search flags, by whether kernel32 exports AddDllDirectory. That
+//     export arrived together with them and is how Microsoft says to test
+//     for them. Where it is there the call goes to the system as it was
+//     made, and a refusal is the caller's: the flags were combined wrongly,
+//     or LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR was given a relative name. The one
+//     exception is the two Windows 10 flags, which Windows 8, and Vista and 7
+//     with the update, refuse. Those two come off and the system is asked
+//     once more, with the rest left on.
+//   - Where it is not, the Windows 10 flags come off unasked and the search
+//     flags are carried out by hand, as below.
+//   - The "as a file" flags, by trying one on a file of the system's own,
+//     once. A Windows that knows the flag gives back a handle marked as an
+//     image mapping, one that ignores it a handle marked as a data file, and
+//     one that refuses it gives back nothing. Only the first is handed those
+//     flags.
 //
 // Nothing is decided from a version number: a Windows 7 with the update and
 // one without are told apart by what they export and what they answer.
@@ -75,8 +77,10 @@
 // runs, which is what both are for. What is lost is the first one's lock on
 // the file and the second one's image layout. See INCOMPLETE_FUNCS.md.
 //
-// LOAD_LIBRARY_REQUIRE_SIGNED_TARGET is not retried. It asks for a check, and
-// loading without the check is not a lesser form of it.
+// LOAD_LIBRARY_REQUIRE_SIGNED_TARGET is never taken off. It asks for a check,
+// and loading without the check is not a lesser form of it. A Windows that
+// would ignore it is not asked: the call fails with ERROR_INVALID_PARAMETER,
+// which is what one that does not know it and says so answers.
 
 #include "dispatch.h"
 #include "winwrap_base.h"
@@ -236,71 +240,116 @@ namespace {
     return nullptr;
   }
 
+  // What this Windows does with the "as a file" flags, found by trying one.
+  enum AsFileFlags : LONG {
+    kAsFileUntried = 0,
+    kAsFileKnown,   // Vista and later: the file is mapped as asked.
+    kAsFileRefused, // Server 2003: ERROR_INVALID_PARAMETER.
+    kAsFileIgnored, // XP: loaded as if the flag were not there.
+  };
+
+  // Tried on cmd.exe in the system directory: a file every Windows has and
+  // no process has loaded, which matters because a module that is already
+  // loaded is given back as it is, whatever was asked. The flag is tried
+  // together with LOAD_LIBRARY_AS_DATAFILE, so that a Windows which ignores
+  // it still only maps the file and runs nothing. The last error is left as
+  // it was. Two threads here at once both find the same answer.
+  AsFileFlags HowAsFileFlagsAreTaken(LoadFn system_fn) {
+    static volatile LONG cached = kAsFileUntried;
+    LONG answer                 = cached;
+    if (answer != kAsFileUntried) {
+      return static_cast<AsFileFlags>(answer);
+    }
+    const DWORD saved_error   = ::GetLastError();
+    answer                    = kAsFileRefused;
+    wchar_t path[MAX_PATH]    = {};
+    const UINT length         = ::GetSystemDirectoryW(path, MAX_PATH);
+    constexpr wchar_t kFile[] = L"\\cmd.exe";
+    if (length != 0 && length + sizeof(kFile) / sizeof(wchar_t) <= MAX_PATH) {
+      memcpy(path + length, kFile, sizeof(kFile));
+      if (const HMODULE module = system_fn(path, nullptr, kAsDatafile | kAsImageResource)) {
+        // The low bits of a handle are how the loader marks a mapping: the
+        // first for a data file, the second for an image's resources.
+        answer = (reinterpret_cast<ULONG_PTR>(module) & 2) != 0 ? kAsFileKnown : kAsFileIgnored;
+        ::FreeLibrary(module);
+      }
+    }
+    ::SetLastError(saved_error);
+    ::InterlockedExchange(&cached, answer);
+    return static_cast<AsFileFlags>(answer);
+  }
+
 } // namespace
 
 extern "C" {
 
 HMODULE WINAPI ww_LoadLibraryExW(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags) {
-  // Unlike every other shim, the system always has this function, and it is
-  // always asked first.
+  // Unlike every other shim, the system always has this function.
   const LoadFn system_fn = WW_TRYFUNC(::winwrap::Module::hKernel32, LoadLibraryExW);
   if (!system_fn) {
     ::SetLastError(ERROR_PROC_NOT_FOUND);
     return nullptr;
   }
-  HMODULE loaded = system_fn(lpLibFileName, hFile, dwFlags);
-  if (loaded) {
-    return loaded;
+
+  // Nothing newer than XP was asked for, or there is no name to work on:
+  // the answer is the system's.
+  constexpr DWORD kNewerFlags =
+      kAsFileFlags | kRequireSignedTarget | kWin8SearchFlags | kWin10Flags;
+  if (!lpLibFileName || (dwFlags & kNewerFlags) == 0) {
+    return system_fn(lpLibFileName, hFile, dwFlags);
   }
 
-  // The one failure that can mean "I do not know that flag", and only if
-  // there was a flag it might not have known. Anything else is the caller's
-  // answer, with the last error as the system left it.
-  if (::GetLastError() != ERROR_INVALID_PARAMETER || !lpLibFileName ||
-      (dwFlags & (kAsFileFlags | kWin8SearchFlags | kWin10Flags)) == 0 ||
-      (dwFlags & kRequireSignedTarget) != 0) {
-    return nullptr;
-  }
-
-  // 1. Without the Windows 10 flags. The no-forwarder one is still a request
-  //    for the system directory, and stays one.
   DWORD flags = dwFlags;
-  if ((flags & kWin10Flags) != 0) {
+
+  // A Windows that has the search flags. It refuses what it does not know,
+  // so it is asked, and only the Windows 10 flags can be why it refused. The
+  // no-forwarder one is still a request for the system directory, and stays
+  // one. The lookup leaves the last error alone.
+  if (WW_TRYFUNC_AS(void*, ::winwrap::Module::hKernel32, "AddDllDirectory")) {
+    const HMODULE loaded = system_fn(lpLibFileName, hFile, flags);
+    if (loaded || ::GetLastError() != ERROR_INVALID_PARAMETER || (flags & kWin10Flags) == 0) {
+      return loaded;
+    }
     if ((flags & kSearchSystem32NoFwd) != 0) {
       flags |= kSearchSystem32;
     }
     flags &= ~kWin10Flags;
-    loaded = system_fn(lpLibFileName, hFile, flags);
-    if (loaded || ::GetLastError() != ERROR_INVALID_PARAMETER ||
-        (flags & (kAsFileFlags | kWin8SearchFlags)) == 0) {
-      return loaded;
-    }
+    return system_fn(lpLibFileName, hFile, flags);
   }
 
-  // 2. A Windows that has the search flags has every flag still in play, so
-  //    its refusal stands. The lookup keeps the last error as it was.
-  if (WW_TRYFUNC_AS(void*, ::winwrap::Module::hKernel32, "AddDllDirectory")) {
-    return nullptr;
+  // One that does not, and may not even say so. From here it is handed only
+  // what it is known to understand.
+  if ((flags & kSearchSystem32NoFwd) != 0) {
+    flags |= kSearchSystem32;
   }
-
-  // 3. The search flags by hand. First what a Windows that knows them would
-  //    have refused, so that this one refuses it too.
+  flags &= ~kWin10Flags;
   const DWORD search = flags & kWin8SearchFlags;
   flags &= ~kWin8SearchFlags;
-  if (search != 0) {
-    if ((search & kSearchDllLoadDir) != 0 && !IsFullPath(lpLibFileName)) {
+
+  if ((flags & (kAsFileFlags | kRequireSignedTarget)) != 0) {
+    const AsFileFlags taken = HowAsFileFlagsAreTaken(system_fn);
+    // The check cannot be made by hand, and a Windows that ignores flags
+    // would load the file unchecked. One that refuses them, or knows them,
+    // gives its own answer below.
+    if ((flags & kRequireSignedTarget) != 0 && taken == kAsFileIgnored) {
       ::SetLastError(ERROR_INVALID_PARAMETER);
       return nullptr;
     }
-    loaded = LoadWithoutSearchFlags(system_fn, lpLibFileName, hFile, flags, search);
-    if (loaded || ::GetLastError() != ERROR_INVALID_PARAMETER || (flags & kAsFileFlags) == 0) {
-      return loaded;
+    if ((flags & kAsFileFlags) != 0 && taken != kAsFileKnown) {
+      flags = (flags & ~kAsFileFlags) | kAsDatafile;
     }
   }
 
-  // 4. Refused with the search flags gone, or there were none: it is the "as
-  //    a file" flags this Windows does not know.
-  flags = (flags & ~kAsFileFlags) | kAsDatafile;
+  if (search == 0) {
+    return system_fn(lpLibFileName, hFile, flags);
+  }
+
+  // The search flags by hand. First what a Windows that knows them would
+  // have refused, so that this one refuses it too.
+  if ((search & kSearchDllLoadDir) != 0 && !IsFullPath(lpLibFileName)) {
+    ::SetLastError(ERROR_INVALID_PARAMETER);
+    return nullptr;
+  }
   return LoadWithoutSearchFlags(system_fn, lpLibFileName, hFile, flags, search);
 }
 
