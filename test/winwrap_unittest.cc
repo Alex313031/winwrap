@@ -4655,6 +4655,20 @@ namespace {
 
 #if defined(WINWRAP_CRT_THUNKS)
 
+} // namespace
+
+// Older mingw-w64 headers declare qsort_s and leave bsearch_s out. Said again
+// here exactly as the newer ones say it, which is allowed where they do and
+// is the only declaration where they do not.
+extern "C" _CRTIMP void* __cdecl bsearch_s(const void* key,
+                                           const void* base,
+                                           size_t count,
+                                           size_t width,
+                                           int(__cdecl* compare)(void*, const void*, const void*),
+                                           void* context);
+
+namespace {
+
   void TestCrtSecure() {
     std::wcout << L"  msvcrt.dll secure string functions" << std::endl;
     // --- The names a program writes, on arguments that are in order --------
