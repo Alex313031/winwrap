@@ -563,22 +563,40 @@ are taken off only if the system refuses them, and on their own, so that
 Windows 8, and Vista and 7 with the update, go on getting the flags they do
 know.
 
-A bare name is loaded by its full path from each directory the flags name:
-the application's for `_APPLICATION_DIR`, the system's for `_SYSTEM32`, both
-in that order for `_DEFAULT_DIRS`. The current directory and `PATH` are not
-searched, which is the protection the flags are for. Two things come before
-the directories, as they do in the real function: a module of that name
-already in the process, and a name the program's manifest redirects, which is
-loaded by name so that the redirect applies (comctl32 version 6).
-`_USER_DIRS` adds nothing: its directories come from `AddDllDirectory`, which
-such a Windows does not have.
+The flags name a list of directories, searched in this order: the DLL's own
+for `_DLL_LOAD_DIR`, the application's for `_APPLICATION_DIR`, the one given
+to `SetDllDirectory` for `_USER_DIRS`, the system's for `_SYSTEM32`, and the
+last three for `_DEFAULT_DIRS`. The current directory and `PATH` are not
+searched, which is the protection the flags are for.
 
-A name with a path is loaded as named. `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR`
-with a full path becomes `LOAD_WITH_ALTERED_SEARCH_PATH`, which means the
-same. With the other flags the DLL's own dependencies are found by the
-standard search, which is wider than what was asked for: it includes the
-current directory and `PATH`. That part cannot be narrowed from outside the
-loader.
+A library loaded to be run is handed to ntdll's `LdrLoadDll` with that list
+as its search path, which is the call `LoadLibraryExW` itself ends in. The
+list therefore applies to the DLL and to everything it depends on, as the
+flags mean it to, and the loader's own rules apply around it as they do for
+the real function: a module of that name already in the process, a name the
+program's manifest redirects (comctl32 version 6), a known DLL. A name with
+a relative path is looked for under each directory of the list.
+
+For a 32-bit program on a 64-bit Windows, file redirection is switched on
+for the length of that search and the thread's own setting put back after
+it, so that a thread which has called `Wow64DisableWow64FsRedirection` is
+still given the 32-bit DLL from the system directory. A load made without
+any of the search flags is not touched, and on those Windows fails from
+such a thread as it does without winwrap.
+
+What is missing from `_USER_DIRS` is the directories of `AddDllDirectory`,
+which such a Windows does not have and winwrap does not supply.
+
+Two kinds of load go through the system's `LoadLibraryExW` instead, by full
+path from each directory of the list in turn:
+
+- A file that is only mapped (`LOAD_LIBRARY_AS_DATAFILE` and the two flags
+  that become it). It has no dependencies, so nothing is lost. A name with a
+  path in it is mapped as named.
+- A load with `LOAD_IGNORE_CODE_AUTHZ_LEVEL` or
+  `LOAD_LIBRARY_REQUIRE_SIGNED_TARGET`. The DLL is the one the flags name,
+  but its own dependencies are found by the standard search, which is wider
+  than what was asked for: it includes the current directory and `PATH`.
 
 `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR` without a full path is refused with
 `ERROR_INVALID_PARAMETER`, as a Windows with the flags refuses it.

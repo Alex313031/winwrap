@@ -4314,6 +4314,47 @@ namespace {
       }
     }
 
+    // A thread that has switched file redirection off, which only a 32-bit
+    // program on a 64-bit Windows can do. The system directory then leads to
+    // 64-bit DLLs, and a load from it has to find the 32-bit one all the same.
+    // Where the system has the flags the answer is its own and is printed;
+    // where winwrap makes the search it has to load.
+    {
+      using DisableFn        = BOOL(WINAPI*)(PVOID*);
+      using RevertFn         = BOOL(WINAPI*)(PVOID);
+      const HMODULE kernel32 = ::GetModuleHandleW(L"kernel32.dll");
+      const auto disable     = reinterpret_cast<DisableFn>(
+          reinterpret_cast<void*>(::GetProcAddress(kernel32, "Wow64DisableWow64FsRedirection")));
+      const auto revert = reinterpret_cast<RevertFn>(
+          reinterpret_cast<void*>(::GetProcAddress(kernel32, "Wow64RevertWow64FsRedirection")));
+      PVOID previous = nullptr;
+      if (disable && revert && disable(&previous)) {
+        ::SetLastError(0);
+        const HMODULE module = ::LoadLibraryExW(kName, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        const DWORD error    = ::GetLastError();
+        // Whether the thread's setting was left as it was found: disabling
+        // again hands back the setting in force, which is "disabled".
+        PVOID during     = nullptr;
+        const bool asked = disable(&during) != FALSE;
+        revert(previous);
+        if (SystemHas(L"kernel32.dll", "AddDllDirectory")) {
+          std::wcout << L"    with file redirection off the system "
+                     << (module ? L"loads it" : L"does not load it") << L", error " << error
+                     << std::endl;
+        } else {
+          CHECK(module != nullptr,
+                L"with file redirection off, LOAD_LIBRARY_SEARCH_SYSTEM32 failed with " << error);
+          CHECK(asked && during != nullptr,
+                L"the load left file redirection switched back on for the thread");
+        }
+        if (module) {
+          ::FreeLibrary(module);
+        }
+      } else {
+        std::wcout << L"    file redirection cannot be switched off here; not tried" << std::endl;
+      }
+    }
+
     // A way of using the flags that a Windows which has them refuses. It has
     // to be refused everywhere, and with that error: retried without the
     // flag it would load, by the standard search, what was asked for
@@ -4414,6 +4455,54 @@ namespace {
                  << L" the planted DLL" << std::endl;
       if (plain) {
         ::FreeLibrary(plain);
+      }
+
+      // The same directory, no longer the current one, given to
+      // SetDllDirectory. That makes it a user directory, which
+      // LOAD_LIBRARY_SEARCH_USER_DIRS and LOAD_LIBRARY_SEARCH_DEFAULT_DIRS
+      // search and the other two do not.
+      ::SetCurrentDirectoryW(old_dir);
+      if (!::SetDllDirectoryW(plant_dir.c_str())) {
+        std::wcout << L"    SetDllDirectoryW failed (error " << ::GetLastError()
+                   << L"); the user directory is not tried" << std::endl;
+      } else {
+        const struct {
+          const wchar_t* what;
+          DWORD flags;
+          bool found;
+        } kUserSearches[] = {
+            {L"LOAD_LIBRARY_SEARCH_USER_DIRS", LOAD_LIBRARY_SEARCH_USER_DIRS, true},
+            {L"LOAD_LIBRARY_SEARCH_DEFAULT_DIRS", LOAD_LIBRARY_SEARCH_DEFAULT_DIRS, true},
+            {L"LOAD_LIBRARY_SEARCH_SYSTEM32", LOAD_LIBRARY_SEARCH_SYSTEM32, false},
+            {L"LOAD_LIBRARY_SEARCH_APPLICATION_DIR", LOAD_LIBRARY_SEARCH_APPLICATION_DIR, false},
+        };
+        for (const auto& test : kUserSearches) {
+          ::SetLastError(0);
+          const HMODULE module = ::LoadLibraryExW(kPlanted, nullptr, test.flags);
+          const DWORD error    = ::GetLastError();
+          if (test.found) {
+            CHECK(module != nullptr, test.what << L" did not find a DLL in the directory given "
+                                               << L"to SetDllDirectory, error " << error);
+          } else {
+            CHECK(module == nullptr && error == ERROR_MOD_NOT_FOUND,
+                  test.what << L" found a DLL in the directory given to SetDllDirectory: " << module
+                            << L", error " << error);
+          }
+          if (module) {
+            ::FreeLibrary(module);
+          }
+        }
+        // And once it is taken back there is no user directory to search.
+        ::SetDllDirectoryW(nullptr);
+        ::SetLastError(0);
+        const HMODULE module = ::LoadLibraryExW(kPlanted, nullptr, LOAD_LIBRARY_SEARCH_USER_DIRS);
+        const DWORD error    = ::GetLastError();
+        CHECK(module == nullptr && error == ERROR_MOD_NOT_FOUND,
+              L"LOAD_LIBRARY_SEARCH_USER_DIRS with no user directory gave " << module << L", error "
+                                                                            << error);
+        if (module) {
+          ::FreeLibrary(module);
+        }
       }
     }
     ::SetCurrentDirectoryW(old_dir);

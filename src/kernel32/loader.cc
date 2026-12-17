@@ -45,30 +45,51 @@
 // a misuse too, but a current Windows was seen to accept it for a full path,
 // so it is not refused here: the search flags come off and the other stays.
 //
-// A name with a path in it is loaded as named. The flags then only say where
-// its dependencies are looked for, and LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR with
-// a full path means "next to it first", which is what
-// LOAD_WITH_ALTERED_SEARCH_PATH has always meant. For the other flags the
-// dependencies get the standard search, which is wider than was asked for.
+// What the flags name is a list of directories, in this order:
 //
-// A bare name is found the way the flags say, in this order:
+//   - the directory of the DLL itself, for LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR,
+//     which is why that flag needs a full path;
+//   - the application's, for LOAD_LIBRARY_SEARCH_APPLICATION_DIR;
+//   - the one given to SetDllDirectory, if any, for
+//     LOAD_LIBRARY_SEARCH_USER_DIRS. That flag also means the directories
+//     given to AddDllDirectory, and a Windows that reaches here has no
+//     AddDllDirectory, so there are none of those;
+//   - the system's, for LOAD_LIBRARY_SEARCH_SYSTEM32.
 //
-//   - A module of that name already in the process is the answer, as it is
-//     for the real function, whatever directory it came from.
-//   - A name the program's manifest redirects is loaded by name, so that the
-//     redirect applies. This is comctl32 version 6: asked for by its full
-//     path in the system directory, it would be version 5. The redirect is
-//     resolved before any directory is searched, so nothing can be planted
-//     in front of it.
-//   - Otherwise by full path, from each directory the flags name: the
-//     application's for LOAD_LIBRARY_SEARCH_APPLICATION_DIR, the system's
-//     for LOAD_LIBRARY_SEARCH_SYSTEM32, both in that order for
-//     LOAD_LIBRARY_SEARCH_DEFAULT_DIRS. The current directory and PATH are
-//     never tried, which is what the flags are for.
+// LOAD_LIBRARY_SEARCH_DEFAULT_DIRS is the last three together. The current
+// directory and PATH are never in the list, which is what the flags are for.
 //
-// LOAD_LIBRARY_SEARCH_USER_DIRS names the directories given to
-// AddDllDirectory. A Windows that reaches here has no AddDllDirectory, so
-// there are none, and the flag adds nothing to the list.
+// A library that is loaded to be run is then loaded by ntdll's LdrLoadDll
+// with that list as its search path. It is the function LoadLibraryExW
+// itself ends in, after working out a list of its own, and what the list
+// governs there is everything the flags are meant to govern: where the DLL
+// is looked for and where each DLL it depends on is looked for, all the way
+// down. The loader's own rules stay in force around it, as they do for the
+// real function -- a module of that name already in the process is the
+// answer, a name the program's manifest redirects goes where the manifest
+// says (comctl32 version 6), and a known DLL is the system's. A name given
+// with a full path is that file; one given with a relative path is looked
+// for under each directory in the list, as the documentation says of the
+// real one.
+//
+// On the Windows that reach here, XP to 7, the first argument of LdrLoadDll
+// is that search path. From Windows 8 it can be something else, and from
+// Windows 8 this code is not reached.
+//
+// Two kinds of load do not go that way, and are made through the system's
+// LoadLibraryExW instead, by full path from each directory of the list in
+// turn:
+//
+//   - One that maps the file and runs nothing, LOAD_LIBRARY_AS_DATAFILE and
+//     its relatives. Mapping is kernel32's work and not LdrLoadDll's, and
+//     such a file has no dependencies for the list to matter to. A name with
+//     a path in it is mapped as named.
+//   - One with a flag that kernel32 turns into something for the loader in a
+//     way this does not presume to copy: LOAD_IGNORE_CODE_AUTHZ_LEVEL,
+//     LOAD_LIBRARY_REQUIRE_SIGNED_TARGET. Loaded by full path, the DLL is
+//     the one asked for and its dependencies get the standard search, which
+//     is wider than was asked. Before the directories, as above, come a
+//     module already in the process and a name the manifest redirects.
 //
 // === What the "as a file" flags become ===
 //
@@ -89,6 +110,7 @@ namespace {
 
   // The flags by number, since the headers have them only for a later
   // Windows than winwrap compiles for.
+  constexpr DWORD kDontResolve          = 0x00000001; // DONT_RESOLVE_DLL_REFERENCES
   constexpr DWORD kAsDatafile           = 0x00000002; // LOAD_LIBRARY_AS_DATAFILE
   constexpr DWORD kAlteredSearchPath    = 0x00000008; // LOAD_WITH_ALTERED_SEARCH_PATH
   constexpr DWORD kAsImageResource      = 0x00000020; // Vista
@@ -110,6 +132,11 @@ namespace {
   constexpr DWORD kNoCodeFlags = kAsDatafile | kAsFileFlags;
 
   using LoadFn = HMODULE(WINAPI*)(LPCWSTR, HANDLE, DWORD);
+  // ntdll's loader, as it is from XP to 7: a search path, the loader's own
+  // flags, the name, and where the handle goes.
+  using LdrLoadDllFn            = LONG(NTAPI*)(PCWSTR, PULONG, PUNICODE_STRING, HMODULE*);
+  using RtlNtStatusToDosErrorFn = ULONG(NTAPI*)(LONG);
+  using GetDllDirectoryFn       = DWORD(WINAPI*)(DWORD, LPWSTR);
 
   // Whether a name carries any path at all. The loader searches for a name
   // only when it does not.
@@ -172,29 +199,233 @@ namespace {
       return nullptr;
     }
     memcpy(path, directory, directory_length * sizeof(wchar_t));
-    path[directory_length] = L'\\';
+    // A directory may come with its separator, as the root of a drive must.
+    if (!IsSeparator(path[directory_length - 1])) {
+      path[directory_length++] = L'\\';
+    }
     // Terminator included; the bound above has left room for it.
-    memcpy(path + directory_length + 1, name, (name_length + 1) * sizeof(wchar_t));
+    memcpy(path + directory_length, name, (name_length + 1) * sizeof(wchar_t));
     return system_fn(path, file, flags);
   }
 
+  // The three directories the flags can name besides the DLL's own. Each
+  // writes into a buffer of MAX_PATH and returns the length, or zero when
+  // there is no such directory to search.
+
+  // The program's own path, cut back to its directory, separator kept.
+  size_t ApplicationDirectory(wchar_t* directory) {
+    DWORD length = ::GetModuleFileNameW(nullptr, directory, MAX_PATH);
+    if (length >= MAX_PATH) {
+      return 0; // Truncated, and so not a path to anything.
+    }
+    while (length != 0 && !IsSeparator(directory[length - 1])) {
+      --length;
+    }
+    directory[length] = L'\0';
+    return length;
+  }
+
+  size_t SystemDirectory(wchar_t* directory) {
+    const UINT length = ::GetSystemDirectoryW(directory, MAX_PATH);
+    return length < MAX_PATH ? length : 0;
+  }
+
+  // What the program gave SetDllDirectory, which is the one user directory a
+  // Windows without AddDllDirectory can have. Nothing if it gave none, or
+  // gave the empty string, which is a different request: that one takes the
+  // current directory out of the standard search and adds no directory.
+  // The function is from XP's first service pack, so it is looked for.
+  size_t UserDirectory(wchar_t* directory) {
+    const auto get_directory =
+        WW_TRYFUNC_AS(GetDllDirectoryFn, ::winwrap::Module::hKernel32, "GetDllDirectoryW");
+    if (!get_directory) {
+      return 0;
+    }
+    const DWORD length = get_directory(MAX_PATH, directory);
+    return length < MAX_PATH ? length : 0;
+  }
+
+  // The list of directories the flags name, as the loader takes it, with a
+  // semicolon between one and the next. Room for the four there can be.
+  //
+  // None before the first and none after the last. An empty entry is not
+  // nothing to the loader, and a list that is empty altogether least of
+  // all: XP's takes that for no list and makes the standard search, current
+  // directory included. So a list with nothing in it is never handed over;
+  // see empty().
+  class SearchList {
+   public:
+    void Add(const wchar_t* directory, size_t length) {
+      if (length == 0) {
+        return;
+      }
+      if (length_ + length + 2 > kCapacity) {
+        fits_ = false;
+        return;
+      }
+      if (length_ != 0) {
+        text_[length_++] = L';';
+      }
+      memcpy(text_ + length_, directory, length * sizeof(wchar_t));
+      length_ += length;
+      text_[length_] = L'\0';
+    }
+    bool empty() const { return length_ == 0; }
+    // False if a directory was left out for want of room, in which case the
+    // list is not the one that was asked for and must not be used.
+    bool fits() const { return fits_; }
+    const wchar_t* text() const { return text_; }
+
+   private:
+    static constexpr size_t kCapacity = 4 * (MAX_PATH + 1) + 1;
+    wchar_t text_[kCapacity]          = {};
+    size_t length_                    = 0;
+    bool fits_                        = true;
+  };
+
+  // `name` loaded by the loader itself, with `list` as everywhere it may
+  // look, for the DLL and for what the DLL depends on. What kernel32 does
+  // on the way to the same call is done here: a name loses its trailing
+  // spaces, and DONT_RESOLVE_DLL_REFERENCES is the loader's flag for an
+  // image that is not to be run.
+  HMODULE LoadBySearchList(LdrLoadDllFn loader,
+                           const wchar_t* list,
+                           const wchar_t* name,
+                           DWORD flags) {
+    size_t length = wcslen(name);
+    while (length != 0 && name[length - 1] == L' ') {
+      --length;
+    }
+    // A counted string holds its length in bytes in sixteen bits.
+    if (length == 0 || length > 0x7FFE) {
+      ::SetLastError(length == 0 ? ERROR_MOD_NOT_FOUND : ERROR_FILENAME_EXCED_RANGE);
+      return nullptr;
+    }
+    UNICODE_STRING counted = {};
+    counted.Length         = static_cast<USHORT>(length * sizeof(wchar_t));
+    counted.MaximumLength  = counted.Length;
+    counted.Buffer         = const_cast<wchar_t*>(name);
+
+    ULONG loader_flags = (flags & kDontResolve) != 0 ? IMAGE_FILE_EXECUTABLE_IMAGE : 0;
+    HMODULE module     = nullptr;
+    const LONG status  = loader(list, &loader_flags, &counted, &module);
+    if (status < 0) {
+      const auto to_error = WW_TRYFUNC_AS(RtlNtStatusToDosErrorFn, ::winwrap::Module::hNtDll,
+                                          "RtlNtStatusToDosError");
+      ::SetLastError(to_error ? to_error(status) : ERROR_MOD_NOT_FOUND);
+      return nullptr;
+    }
+    return module;
+  }
+
+  // File redirection, switched back on for as long as one of these lives.
+  //
+  // A 32-bit program on a 64-bit Windows has its system directory redirected
+  // to the 32-bit one, and a thread can switch that off for itself with
+  // Wow64DisableWow64FsRedirection. On such a thread the system directory's
+  // path leads to 64-bit DLLs, which a 32-bit process cannot load. A Windows
+  // with the search flags is not caught by this: its loader works with
+  // redirection on whatever the thread has set. The Windows that reach the
+  // search below do not, so it is done for them here, and the thread's own
+  // setting is put back afterwards.
+  //
+  // Only around the search made by hand. A load the system makes by itself
+  // is left as that Windows makes it, with or without winwrap.
+  //
+  // ntdll has the function on a 64-bit Windows, and reports failure on a
+  // 32-bit one where it has it at all. Either way nothing is changed, and
+  // nothing is put back. A 64-bit build has no redirection to mind.
+  class WithFsRedirection {
+   public:
+#if defined(_M_IX86) || defined(__i386__)
+    WithFsRedirection() {
+      if (const auto set = Function()) {
+        // Null is "not disabled".
+        changed_ = set(nullptr, &previous_) >= 0;
+      }
+    }
+    ~WithFsRedirection() {
+      if (changed_) {
+        Function()(previous_, &previous_);
+      }
+    }
+#else
+    WithFsRedirection() {}
+#endif
+    WithFsRedirection(const WithFsRedirection&)            = delete;
+    WithFsRedirection& operator=(const WithFsRedirection&) = delete;
+
+#if defined(_M_IX86) || defined(__i386__)
+   private:
+    using SetFn = LONG(NTAPI*)(PVOID, PVOID*);
+    static SetFn Function() {
+      return WW_TRYFUNC_AS(SetFn, ::winwrap::Module::hNtDll, "RtlWow64EnableFsRedirectionEx");
+    }
+    PVOID previous_ = nullptr;
+    bool changed_   = false;
+#endif
+  };
+
   // The load a Windows without the search flags can make in their place.
   // `flags` has none of them left in it; `search` is the ones that were
-  // asked for. See the top of the file for each step.
+  // asked for, and is not zero. See the top of the file for each step.
   HMODULE LoadWithoutSearchFlags(LoadFn system_fn,
                                  const wchar_t* name,
                                  HANDLE file,
                                  DWORD flags,
                                  DWORD search) {
+    // For everything below, and for the DLL's own start-up code with it, as
+    // on a Windows that does this itself.
+    const WithFsRedirection redirected;
+
+    const bool app_dir    = (search & (kSearchApplicationDir | kSearchDefaultDirs)) != 0;
+    const bool user_dir   = (search & (kSearchUserDirs | kSearchDefaultDirs)) != 0;
+    const bool system_dir = (search & (kSearchSystem32 | kSearchDefaultDirs)) != 0;
+    // The DLL's own directory, which only a full path has. Asked for by the
+    // search flag, which the caller has checked came with a full path, or by
+    // the older flag that means the same and was left on.
+    const bool own_dir = IsFullPath(name) &&
+                         ((search & kSearchDllLoadDir) != 0 || (flags & kAlteredSearchPath) != 0);
+
+    wchar_t directory[MAX_PATH] = {};
+
+    // A library to be run, with no flag on it but the ones accounted for:
+    // the loader, with the list.
+    if ((flags & ~(kDontResolve | kAlteredSearchPath)) == 0) {
+      const auto loader = WW_TRYFUNC_AS(LdrLoadDllFn, ::winwrap::Module::hNtDll, "LdrLoadDll");
+      SearchList list;
+      if (own_dir) {
+        size_t length = wcslen(name);
+        while (length != 0 && !IsSeparator(name[length - 1])) {
+          --length;
+        }
+        list.Add(name, length);
+      }
+      if (app_dir) {
+        list.Add(directory, ApplicationDirectory(directory));
+      }
+      if (user_dir) {
+        list.Add(directory, UserDirectory(directory));
+      }
+      if (system_dir) {
+        list.Add(directory, SystemDirectory(directory));
+      }
+      if (loader && list.fits() && !list.empty()) {
+        return LoadBySearchList(loader, list.text(), name, flags);
+      }
+      // No loader to be found, a directory too long for the list, or no
+      // directory at all -- LOAD_LIBRARY_SEARCH_USER_DIRS in a program that
+      // has given none. By hand, below, which is short of the above only in
+      // where dependencies are looked for, and which with no directory finds
+      // what needs none: a module already here, or one the manifest names.
+    }
+
     if (!IsBareName(name)) {
       // A full path whose own directory is to be searched for what it
       // depends on. A file that is only mapped has no dependencies to find.
-      if ((search & kSearchDllLoadDir) != 0 && (flags & kNoCodeFlags) == 0) {
+      if (own_dir && (flags & kNoCodeFlags) == 0) {
         flags |= kAlteredSearchPath;
       }
-      return system_fn(name, file, flags);
-    }
-    if (search == 0) {
       return system_fn(name, file, flags);
     }
 
@@ -209,31 +440,27 @@ namespace {
       return system_fn(name, file, flags);
     }
 
-    wchar_t directory[MAX_PATH] = {};
-    if ((search & (kSearchApplicationDir | kSearchDefaultDirs)) != 0) {
-      // The program's own path, cut back to its directory.
-      DWORD length = ::GetModuleFileNameW(nullptr, directory, MAX_PATH);
-      if (length >= MAX_PATH) {
-        length = 0; // Truncated, and so not a path to anything.
+    // From each directory in turn, by full path.
+    using DirectoryFn = size_t (*)(wchar_t*);
+    const struct {
+      bool wanted;
+      DirectoryFn find;
+    } kDirectories[] = {
+        {app_dir, &ApplicationDirectory},
+        {user_dir, &UserDirectory},
+        {system_dir, &SystemDirectory},
+    };
+    for (const auto& entry : kDirectories) {
+      if (!entry.wanted) {
+        continue;
       }
-      while (length != 0 && !IsSeparator(directory[length - 1])) {
-        --length;
+      const size_t length = entry.find(directory);
+      if (length == 0) {
+        continue;
       }
-      if (length > 1) {
-        const HMODULE loaded =
-            LoadFromDirectory(system_fn, directory, length - 1, name, file, flags);
-        if (loaded || !IsNotFound(::GetLastError())) {
-          return loaded;
-        }
-      }
-    }
-    if ((search & (kSearchSystem32 | kSearchDefaultDirs)) != 0) {
-      const UINT length = ::GetSystemDirectoryW(directory, MAX_PATH);
-      if (length != 0 && length < MAX_PATH) {
-        const HMODULE loaded = LoadFromDirectory(system_fn, directory, length, name, file, flags);
-        if (loaded || !IsNotFound(::GetLastError())) {
-          return loaded;
-        }
+      const HMODULE loaded = LoadFromDirectory(system_fn, directory, length, name, file, flags);
+      if (loaded || !IsNotFound(::GetLastError())) {
+        return loaded;
       }
     }
     ::SetLastError(ERROR_MOD_NOT_FOUND);
