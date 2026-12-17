@@ -35,5 +35,9 @@ jobs:
   mingw:
     name: MinGW
     uses: ./.github/workflows/build_mingw.yml
+    # The same rule from the other side: its test job deletes the artifact the
+    # build job hands it, which takes actions: write, and a called workflow is
+    # refused outright if a job in it asks for what the caller has not given.
     permissions:
       contents: read
+      actions: write
