@@ -28,7 +28,6 @@
 // is not a program that was going to run on XP.
 
 #include "../kernel32.h"
-
 #include "dispatch.h"
 
 namespace {

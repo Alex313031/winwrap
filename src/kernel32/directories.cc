@@ -39,9 +39,8 @@
 // path npm takes on Windows. The callers who want a junction can already ask
 // for one; the callers who arrive here asked for something else.
 
-#include "kernel32.h"
-
 #include "dispatch.h"
+#include "kernel32.h"
 
 #if !defined(SYMBOLIC_LINK_FLAG_DIRECTORY)
  #define SYMBOLIC_LINK_FLAG_DIRECTORY 0x1

@@ -8,9 +8,8 @@
 // One of these can be emulated faithfully and the other cannot, which is worth
 // stating plainly because the difference decides what callers have to do.
 
-#include "kernel32.h"
-
 #include "dispatch.h"
+#include "kernel32.h"
 
 namespace {
 

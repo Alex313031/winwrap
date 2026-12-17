@@ -35,7 +35,6 @@
 // with ERROR_INVALID_PARAMETER rather than waiting.
 
 #include "../kernel32.h"
-
 #include "dispatch.h"
 #include "parking_lot.h"
 

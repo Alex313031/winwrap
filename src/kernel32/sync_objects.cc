@@ -28,9 +28,8 @@
 // PreciseSleepTimer, which is why node imports the timer function at all,
 // tries the flag and falls back to Sleep when the handle comes back null.
 
-#include "kernel32.h"
-
 #include "dispatch.h"
+#include "kernel32.h"
 
 namespace {
 

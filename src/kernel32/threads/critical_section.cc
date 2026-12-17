@@ -15,7 +15,6 @@
 // winwrap provides.
 
 #include "../kernel32.h"
-
 #include "dispatch.h"
 
 extern "C" {

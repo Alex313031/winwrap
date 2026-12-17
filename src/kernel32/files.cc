@@ -25,13 +25,12 @@
 // ERROR_INVALID_PARAMETER, which is what Windows itself returns for a class
 // the running version does not know.
 
-// kernel32.h first, deliberately, against the usual order: it brings in
-// windows.h, and winternl.h pulls winnt.h without the target-architecture
-// macros windows.h establishes, so the other way round fails to compile with
-// "No Target Architecture".
-#include "kernel32.h"
-
+// Nothing from the system is included here ahead of these two, deliberately:
+// either one brings in framework.h and with it windows.h, and winternl.h
+// pulls winnt.h without the target-architecture macros windows.h establishes,
+// so the other way round fails to compile with "No Target Architecture".
 #include "dispatch.h"
+#include "kernel32.h"
 
 namespace {
 

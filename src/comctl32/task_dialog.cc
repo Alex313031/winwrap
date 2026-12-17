@@ -67,7 +67,6 @@
 // complete one and no lock is involved.
 
 #include "comctl32.h"
-
 #include "dispatch.h"
 #include "public/winwrap.h" // GetRealNTVersion
 
@@ -197,18 +196,41 @@ namespace {
 
   // --- user32 and gdi32 -----------------------------------------------------
 
-#define WW_UI_USER32(X)                                                                           \
-  X(AdjustWindowRectEx)                                                                           \
-  X(BeginPaint)                                                                                   \
-  X(CheckDlgButton)                                                                               \
-  X(CreateWindowExW)                                                                              \
-  X(DialogBoxIndirectParamW)                                                                      \
-  X(DrawIconEx)                                                                                   \
-  X(DrawTextW) X(EnableWindow) X(EndDialog) X(EndPaint) X(GetDC) X(GetDlgItem) X(GetMonitorInfoW) \
-      X(GetSystemMetrics) X(GetWindowLongPtrW) X(GetWindowRect) X(IsDlgButtonChecked)             \
-          X(IsWindowEnabled) X(KillTimer) X(LoadIconW) X(LoadStringW) X(MonitorFromWindow)        \
-              X(ReleaseDC) X(SendMessageW) X(SetFocus) X(SetTimer) X(SetWindowLongPtrW)           \
-                  X(SetWindowPos) X(SetWindowTextW) X(SystemParametersInfoW)
+  // One name to a line, and kept that way: left to itself the formatter packs
+  // them into a staircase that hides which names are in the list.
+  // clang-format off
+#define WW_UI_USER32(X)      \
+  X(AdjustWindowRectEx)      \
+  X(BeginPaint)              \
+  X(CheckDlgButton)          \
+  X(CreateWindowExW)         \
+  X(DialogBoxIndirectParamW) \
+  X(DrawIconEx)              \
+  X(DrawTextW)               \
+  X(EnableWindow)            \
+  X(EndDialog)               \
+  X(EndPaint)                \
+  X(GetDC)                   \
+  X(GetDlgItem)              \
+  X(GetMonitorInfoW)         \
+  X(GetSystemMetrics)        \
+  X(GetWindowLongPtrW)       \
+  X(GetWindowRect)           \
+  X(IsDlgButtonChecked)      \
+  X(IsWindowEnabled)         \
+  X(KillTimer)               \
+  X(LoadIconW)               \
+  X(LoadStringW)             \
+  X(MonitorFromWindow)       \
+  X(ReleaseDC)               \
+  X(SendMessageW)            \
+  X(SetFocus)                \
+  X(SetTimer)                \
+  X(SetWindowLongPtrW)       \
+  X(SetWindowPos)            \
+  X(SetWindowTextW)          \
+  X(SystemParametersInfoW)
+  // clang-format on
 
 #define WW_UI_GDI32(X) X(CreateFontIndirectW) X(DeleteObject) X(GetStockObject) X(SelectObject)
 

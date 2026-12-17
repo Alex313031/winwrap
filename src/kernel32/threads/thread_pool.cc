@@ -54,7 +54,6 @@
 // warning against using its handles across modules.
 
 #include "../kernel32.h"
-
 #include "dispatch.h"
 
 namespace {

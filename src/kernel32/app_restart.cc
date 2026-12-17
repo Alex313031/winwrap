@@ -6,9 +6,8 @@
 // UnregisterApplicationRestart and GetApplicationRestartSettings. kernel32,
 // Vista.
 
-#include "kernel32.h"
-
 #include "dispatch.h"
+#include "kernel32.h"
 
 extern "C" {
 

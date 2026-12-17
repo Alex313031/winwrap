@@ -4,9 +4,8 @@
 
 // System Information functions.
 
-#include "kernel32.h"
-
 #include "dispatch.h"
+#include "kernel32.h"
 
 namespace {
 

@@ -43,9 +43,8 @@
 // The session-ID and client-computer-name siblings are absent for the same
 // reason and are not imported by anything here.
 
-#include "kernel32.h"
-
 #include "dispatch.h"
+#include "kernel32.h"
 
 namespace {
 

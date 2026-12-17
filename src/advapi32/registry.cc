@@ -25,7 +25,6 @@
 // variant would be a conversion wrapper over this.
 
 #include "advapi32.h"
-
 #include "dispatch.h"
 
 namespace {

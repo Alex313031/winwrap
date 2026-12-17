@@ -30,7 +30,6 @@
 // whatever the result was.
 
 #include "../kernel32.h"
-
 #include "lock_family.h"
 #include "parking_lot.h"
 

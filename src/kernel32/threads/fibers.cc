@@ -22,7 +22,6 @@
 // version XP exports does not do what a caller asking for that flag needs.
 
 #include "../kernel32.h"
-
 #include "dispatch.h"
 
 #if !defined(FIBER_FLAG_FLOAT_SWITCH)

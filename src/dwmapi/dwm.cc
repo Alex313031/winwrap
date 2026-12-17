@@ -19,9 +19,8 @@
 // brings dwmapi.dll into the process. On XP the load fails once and the
 // answer is remembered.
 
-#include "dwmapi.h"
-
 #include "dispatch.h"
+#include "dwmapi.h"
 
 namespace {
 

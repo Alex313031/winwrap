@@ -82,9 +82,8 @@
 // would ignore it is not asked: the call fails with ERROR_INVALID_PARAMETER,
 // which is what one that does not know it and says so answers.
 
-#include "kernel32.h"
-
 #include "dispatch.h"
+#include "kernel32.h"
 
 namespace {
 

@@ -5,9 +5,8 @@
 // Process-wide state: the error mode, the write-buffer flush and the image
 // name. SetProcessDPIAware, which is user32's, is in user32/user32.cc.
 
-#include "kernel32.h"
-
 #include "dispatch.h"
+#include "kernel32.h"
 
 namespace {
 

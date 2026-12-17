@@ -6,7 +6,6 @@
 // belongs here.
 
 #include "../kernel32.h"
-
 #include "dispatch.h"
 
 // After the two above, like every system header here: framework.h, which

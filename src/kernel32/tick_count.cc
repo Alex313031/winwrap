@@ -17,9 +17,8 @@
 // A process that sleeps for more than 49.7 days between calls would miss a
 // wrap -- the same caveat every implementation of this shim has.
 
-#include "kernel32.h"
-
 #include "dispatch.h"
+#include "kernel32.h"
 
 namespace {
 
