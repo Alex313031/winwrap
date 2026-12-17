@@ -115,6 +115,8 @@ EXTERN ww_EndBufferedAnimation : PROC
 EXTERN ww_BufferedPaintRenderAnimation : PROC
 EXTERN ww_BufferedPaintStopAllAnimations : PROC
 EXTERN ww_DwmGetColorizationColor : PROC
+EXTERN ww_DwmGetWindowAttribute : PROC
+EXTERN ww_DwmIsCompositionEnabled : PROC
 EXTERN ww_DwmSetWindowAttribute : PROC
 EXTERN ww_ConvertInterfaceIndexToLuid : PROC
 EXTERN ww_ConvertInterfaceLuidToNameW : PROC
@@ -473,6 +475,14 @@ PUBLIC DwmGetColorizationColor
 DwmGetColorizationColor PROC
     jmp ww_DwmGetColorizationColor
 DwmGetColorizationColor ENDP
+PUBLIC DwmGetWindowAttribute
+DwmGetWindowAttribute PROC
+    jmp ww_DwmGetWindowAttribute
+DwmGetWindowAttribute ENDP
+PUBLIC DwmIsCompositionEnabled
+DwmIsCompositionEnabled PROC
+    jmp ww_DwmIsCompositionEnabled
+DwmIsCompositionEnabled ENDP
 PUBLIC DwmSetWindowAttribute
 DwmSetWindowAttribute PROC
     jmp ww_DwmSetWindowAttribute

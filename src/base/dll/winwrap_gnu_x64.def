@@ -66,6 +66,8 @@ EXPORTS
     DllGetVersion
     DrawThemeTextEx = ww_DrawThemeTextEx
     DwmGetColorizationColor = ww_DwmGetColorizationColor
+    DwmGetWindowAttribute = ww_DwmGetWindowAttribute
+    DwmIsCompositionEnabled = ww_DwmIsCompositionEnabled
     DwmSetWindowAttribute = ww_DwmSetWindowAttribute
     EndBufferedAnimation = ww_EndBufferedAnimation
     EventRegister = ww_EventRegister

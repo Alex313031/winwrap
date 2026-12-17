@@ -84,6 +84,8 @@ functions together, which therefore only defer from Windows 7 (Vista has no
 | `BufferedPaintRenderAnimation` | uxtheme | Vista | Always `FALSE`: no animation is in progress |
 | `BufferedPaintStopAllAnimations` | uxtheme | Vista | `S_OK`; nothing is animating |
 | `DwmGetColorizationColor` | dwmapi | Vista | The colour of the active title bar, opaque: XP's nearest thing to an accent colour. XP has no `dwmapi.dll` at all |
+| `DwmGetWindowAttribute` | dwmapi | Vista | Six attributes: not composited, the window rectangle for the frame bounds, not cloaked, and the caption, caption text and border colours from the system colours. The rest fail with `DWM_E_COMPOSITIONDISABLED` -- see INCOMPLETE_FUNCS.md |
+| `DwmIsCompositionEnabled` | dwmapi | Vista | `S_OK` with `FALSE`: XP's desktop is never composited |
 | `DwmSetWindowAttribute` | dwmapi | Vista | Always `DWM_E_COMPOSITIONDISABLED`; there is no compositor to instruct |
 | `SHGetKnownFolderPath` | shell32 | Vista | The 44 folder IDs that have a CSIDL (46 on x64), through `SHGetFolderPathW`. Folders Vista introduced fail with `ERROR_FILE_NOT_FOUND`. Loads shell32 and ole32 -- see INCOMPLETE_FUNCS.md |
 | `ConvertInterfaceIndexToLuid` | iphlpapi | Vista | `GetIfEntry` for the interface's type; the index stands in for the LUID's own number, XP having no LUIDs. Loads iphlpapi -- see INCOMPLETE_FUNCS.md |

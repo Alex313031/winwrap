@@ -508,8 +508,41 @@ for it; with the classic theme it is exact. And it changes with the theme,
 not with a setting of its own.
 
 A caller that takes success to mean the desktop is composited would be
-wrong. `DwmSetWindowAttribute` says otherwise, as would
-`DwmIsCompositionEnabled`, which winwrap does not supply.
+wrong. `DwmIsCompositionEnabled` is the function that answers that, and
+below Vista winwrap's answers `FALSE`; `DwmSetWindowAttribute` agrees with
+it by failing.
+
+### `DwmGetWindowAttribute`: six attributes of sixteen and more
+
+Most window attributes describe what the compositor is doing to a window.
+Six ask something XP can answer about the window itself, and those are
+answered:
+
+| Attribute | Below Vista |
+|---|---|
+| `DWMWA_NCRENDERING_ENABLED` | `FALSE` |
+| `DWMWA_EXTENDED_FRAME_BOUNDS` | The window rectangle, as `GetWindowRect` gives it. The two differ only by the invisible margins a compositor adds |
+| `DWMWA_CLOAKED` | 0, not cloaked |
+| `DWMWA_CAPTION_COLOR` | `COLOR_ACTIVECAPTION` or `COLOR_INACTIVECAPTION` |
+| `DWMWA_TEXT_COLOR` | `COLOR_CAPTIONTEXT` or `COLOR_INACTIVECAPTIONTEXT` |
+| `DWMWA_BORDER_COLOR` | `COLOR_ACTIVEBORDER` or `COLOR_INACTIVEBORDER` |
+
+The colours are `COLORREF`s, and the active or inactive one is chosen by
+how the window's title bar is drawn when the call is made. They are
+approximate in the way the colorization colour above is: a visual style
+paints the frame from bitmaps, and these are the colours it declares for
+those parts. With the classic theme they are exact.
+
+They are also something Windows does not return. The three colour
+attributes belong to Windows 11 and are documented for
+`DwmSetWindowAttribute`; winwrap answers them below Vista because the
+information exists there. On Vista and later the call goes to the system's
+function, so code that reads them should be ready for a failure everywhere
+but XP and Server 2003.
+
+Every other attribute fails with `DWM_E_COMPOSITIONDISABLED`. A buffer
+smaller than the answer is `E_INVALIDARG`, and a handle that is not a
+window is `E_HANDLE`.
 
 ### `LoadLibraryExW`: the newer flags, in an older form
 

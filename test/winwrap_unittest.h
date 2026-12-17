@@ -56,8 +56,9 @@
 // Shell objects
 #include <shlobj.h>
 
-// DwmGetColorizationColor and DwmSetWindowAttribute. Declarations only:
-// both resolve to winwrap, and no build links dwmapi for them.
+// DwmGetColorizationColor, DwmGetWindowAttribute, DwmIsCompositionEnabled
+// and DwmSetWindowAttribute. Declarations only: all four resolve to
+// winwrap, and no build links dwmapi for them.
 #include <dwmapi.h>
 // OpenThemeData, HTHEME and DTTOPTS. Declarations only: the functions XP
 // has are found with GetProcAddress in TestDrawThemeTextEx.

@@ -4422,7 +4422,9 @@ namespace {
   }
 
   void TestDwm() {
-    std::wcout << L"  DwmGetColorizationColor, DwmSetWindowAttribute" << std::endl;
+    std::wcout << L"  DwmGetColorizationColor, DwmGetWindowAttribute, DwmIsCompositionEnabled, "
+                  L"DwmSetWindowAttribute"
+               << std::endl;
 
     // Loaded first, so that the question below is about the system and not
     // about whether anything has used dwmapi yet. XP has no such file.
@@ -4435,6 +4437,17 @@ namespace {
       // not judged.
       std::wcout << L"    forwarded to the system's own, which returned " << Hex(hr)
                  << L" and the colour " << Hex(color) << std::endl;
+      BOOL composited = 2;
+      hr              = ::DwmIsCompositionEnabled(&composited);
+      std::wcout << L"    and for composition " << Hex(hr) << L", enabled " << composited
+                 << std::endl;
+      // Either answer is the machine's to give, but it has to be one of them.
+      CHECK(FAILED(hr) || composited == TRUE || composited == FALSE,
+            L"DwmIsCompositionEnabled succeeded and left its answer as " << composited);
+      RECT bounds{};
+      hr = ::DwmGetWindowAttribute(::GetDesktopWindow(), 9 /* DWMWA_EXTENDED_FRAME_BOUNDS */,
+                                   &bounds, sizeof(bounds));
+      std::wcout << L"    and for the desktop window's frame bounds " << Hex(hr) << std::endl;
       return;
     }
 
@@ -4453,6 +4466,87 @@ namespace {
           L"DwmGetColorizationColor without the opaque flag gave " << Hex(color));
     CHECK(FAILED(::DwmGetColorizationColor(nullptr, &opaque)),
           L"DwmGetColorizationColor accepted a null colour pointer");
+
+    // Not composited, which is an answer and not a failure. Started from
+    // something that is neither, so that FALSE has to have been written.
+    BOOL composited = 2;
+    hr              = ::DwmIsCompositionEnabled(&composited);
+    CHECK(hr == S_OK && composited == FALSE,
+          L"DwmIsCompositionEnabled returned " << Hex(hr) << L", enabled " << composited);
+    CHECK(FAILED(::DwmIsCompositionEnabled(nullptr)),
+          L"DwmIsCompositionEnabled accepted a null pointer");
+
+    // The attributes of a window that have an answer without a compositor.
+    // The desktop window, which is always there; whether its title bar counts
+    // as active is asked the way the shim asks, so the colours can be checked
+    // whichever it is.
+    const HWND window = ::GetDesktopWindow();
+    WINDOWINFO info{};
+    info.cbSize = sizeof(info);
+    CHECK(::GetWindowInfo(window, &info), L"GetWindowInfo failed for the desktop window");
+    const bool active = (info.dwWindowStatus & WS_ACTIVECAPTION) != 0;
+
+    BOOL rendering = 2;
+    hr             = ::DwmGetWindowAttribute(window, 1 /* DWMWA_NCRENDERING_ENABLED */, &rendering,
+                                             sizeof(rendering));
+    CHECK(hr == S_OK && rendering == FALSE,
+          L"DWMWA_NCRENDERING_ENABLED returned " << Hex(hr) << L", enabled " << rendering);
+
+    RECT bounds{1, 2, 3, 4};
+    hr = ::DwmGetWindowAttribute(window, 9 /* DWMWA_EXTENDED_FRAME_BOUNDS */, &bounds,
+                                 sizeof(bounds));
+    CHECK(hr == S_OK && ::EqualRect(&bounds, &info.rcWindow),
+          L"DWMWA_EXTENDED_FRAME_BOUNDS returned "
+              << Hex(hr) << L" and " << bounds.left << L"," << bounds.top << L"," << bounds.right
+              << L"," << bounds.bottom << L" where the window is at " << info.rcWindow.left << L","
+              << info.rcWindow.top << L"," << info.rcWindow.right << L"," << info.rcWindow.bottom);
+
+    DWORD cloaked = 0xFFFFFFFFu;
+    hr = ::DwmGetWindowAttribute(window, 14 /* DWMWA_CLOAKED */, &cloaked, sizeof(cloaked));
+    CHECK(hr == S_OK && cloaked == 0,
+          L"DWMWA_CLOAKED returned " << Hex(hr) << L", cloaked " << Hex(cloaked));
+
+    // Each colour is the system colour for that part, as a COLORREF this
+    // time, from the active set or the inactive one.
+    const struct {
+      DWORD attribute;
+      const wchar_t* name;
+      int when_active;
+      int when_inactive;
+    } colors[] = {
+        {34, L"DWMWA_BORDER_COLOR", COLOR_ACTIVEBORDER, COLOR_INACTIVEBORDER},
+        {35, L"DWMWA_CAPTION_COLOR", COLOR_ACTIVECAPTION, COLOR_INACTIVECAPTION},
+        {36, L"DWMWA_TEXT_COLOR", COLOR_CAPTIONTEXT, COLOR_INACTIVECAPTIONTEXT},
+    };
+    for (const auto& entry : colors) {
+      const COLORREF wanted = ::GetSysColor(active ? entry.when_active : entry.when_inactive);
+      COLORREF got          = ~wanted;
+      hr                    = ::DwmGetWindowAttribute(window, entry.attribute, &got, sizeof(got));
+      CHECK(hr == S_OK && got == wanted, entry.name << L" returned " << Hex(hr) << L" and "
+                                                    << Hex(got) << L" where the "
+                                                    << (active ? L"active" : L"inactive")
+                                                    << L" system colour is " << Hex(wanted));
+    }
+
+    // What is refused: an attribute only a compositor could answer, a buffer
+    // too small for the answer, no buffer, and something that is not a window.
+    // The buffer is left alone each time.
+    bounds = RECT{1, 2, 3, 4};
+    hr     = ::DwmGetWindowAttribute(window, 5 /* DWMWA_CAPTION_BUTTON_BOUNDS */, &bounds,
+                                     sizeof(bounds));
+    CHECK(FAILED(hr) && bounds.left == 1 && bounds.bottom == 4,
+          L"DWMWA_CAPTION_BUTTON_BOUNDS returned " << Hex(hr) << L" without a compositor");
+    hr = ::DwmGetWindowAttribute(window, 9, &bounds, sizeof(bounds) - 1);
+    CHECK(hr == E_INVALIDARG && bounds.left == 1 && bounds.bottom == 4,
+          L"a buffer one byte short of a RECT returned " << Hex(hr));
+    CHECK(::DwmGetWindowAttribute(window, 9, nullptr, sizeof(bounds)) == E_INVALIDARG,
+          L"DwmGetWindowAttribute accepted a null buffer");
+    CHECK(::DwmGetWindowAttribute(nullptr, 9, &bounds, sizeof(bounds)) == E_HANDLE,
+          L"DwmGetWindowAttribute accepted a null window");
+    // A handle value no window has: the message-only parent is not one.
+    hr = ::DwmGetWindowAttribute(reinterpret_cast<HWND>(static_cast<INT_PTR>(0x7FFFFFF1)), 9,
+                                 &bounds, sizeof(bounds));
+    CHECK(hr == E_HANDLE, L"a handle that is no window returned " << Hex(hr));
 
     // An instruction to a compositor that is not there.
     BOOL value = TRUE;

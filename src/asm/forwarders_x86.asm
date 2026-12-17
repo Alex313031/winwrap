@@ -118,6 +118,8 @@ EXTERN _ww_EndBufferedAnimation@8 : PROC
 EXTERN _ww_BufferedPaintRenderAnimation@8 : PROC
 EXTERN _ww_BufferedPaintStopAllAnimations@4 : PROC
 EXTERN _ww_DwmGetColorizationColor@8 : PROC
+EXTERN _ww_DwmGetWindowAttribute@16 : PROC
+EXTERN _ww_DwmIsCompositionEnabled@4 : PROC
 EXTERN _ww_DwmSetWindowAttribute@16 : PROC
 EXTERN _ww_ConvertInterfaceIndexToLuid@8 : PROC
 EXTERN _ww_ConvertInterfaceLuidToNameW@12 : PROC
@@ -304,6 +306,10 @@ PUBLIC __imp__BufferedPaintStopAllAnimations@4
 __imp__BufferedPaintStopAllAnimations@4 dd _ww_BufferedPaintStopAllAnimations@4
 PUBLIC __imp__DwmGetColorizationColor@8
 __imp__DwmGetColorizationColor@8 dd _ww_DwmGetColorizationColor@8
+PUBLIC __imp__DwmGetWindowAttribute@16
+__imp__DwmGetWindowAttribute@16 dd _ww_DwmGetWindowAttribute@16
+PUBLIC __imp__DwmIsCompositionEnabled@4
+__imp__DwmIsCompositionEnabled@4 dd _ww_DwmIsCompositionEnabled@4
 PUBLIC __imp__DwmSetWindowAttribute@16
 __imp__DwmSetWindowAttribute@16 dd _ww_DwmSetWindowAttribute@16
 PUBLIC __imp__ConvertInterfaceIndexToLuid@8
