@@ -136,18 +136,51 @@ namespace {
     return 0;
   }
 
+  // Two readers that each stay inside the shared lock until the other is
+  // inside as well. With a real reader/writer lock both get in and both see
+  // it. With a mutex wearing its name the first waits for a second that can
+  // never arrive, and gives up.
+  HANDLE g_both_readers_in       = nullptr;
+  volatile LONG g_readers_inside = 0;
+  volatile LONG g_readers_met    = 0;
+
+  DWORD WINAPI OverlappingReaderBody(LPVOID) {
+    ::AcquireSRWLockShared(&g_shared_lock);
+    if (::InterlockedIncrement(&g_readers_inside) == 2) {
+      ::SetEvent(g_both_readers_in);
+    }
+    if (::WaitForSingleObject(g_both_readers_in, 10000) == WAIT_OBJECT_0) {
+      ::InterlockedIncrement(&g_readers_met);
+    }
+    ::ReleaseSRWLockShared(&g_shared_lock);
+    return 0;
+  }
+
   void TestShared() {
     std::wcout << L"  SRWLOCK shared" << std::endl;
     ::InitializeSRWLock(&g_shared_lock);
     g_max_readers = 0;
     RunThreads(SharedBody, kThreads);
 
+    // How many readers the run above happened to catch inside at once.
+    // Printed, not judged: a reader is inside for a few instructions, so
+    // whether two are ever seen together is the scheduler's doing, and a
+    // correct lock on a quiet machine can come out at one.
+    std::wcout << L"    peak concurrent readers: " << g_max_readers << std::endl;
+
     // The old CRITICAL_SECTION implementation serialised readers, so this is
     // the assertion that distinguishes a real reader/writer lock from a mutex
-    // wearing its name.
-    CHECK(g_max_readers > 1, L"readers never overlapped (max "
-                                 << g_max_readers << L"); shared is behaving like exclusive");
-    std::wcout << L"    peak concurrent readers: " << g_max_readers << std::endl;
+    // wearing its name. Made to happen, not hoped for.
+    g_both_readers_in = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_readers_inside  = 0;
+    g_readers_met     = 0;
+    RunThreads(OverlappingReaderBody, 2);
+    CHECK(g_readers_met == 2,
+          L"two readers could not hold the shared lock at once ("
+              << g_readers_met
+              << L" of 2 saw the other inside); shared is behaving like exclusive");
+    ::CloseHandle(g_both_readers_in);
+    g_both_readers_in = nullptr;
   }
 
   void TestTryAcquire() {
@@ -4190,6 +4223,57 @@ namespace {
     CHECK(hr == S_OK, L"BufferedPaintStopAllAnimations returned " << Hex(hr));
   }
 
+  // Run last in TestLoadLibraryFlags, and by itself: it is the one step
+  // there that only a 32-bit build on a 64-bit Windows takes, so nothing
+  // that follows it can be put down to it.
+  //
+  // A thread that has switched file redirection off, which only a 32-bit
+  // program on a 64-bit Windows can do. The system directory then leads to
+  // 64-bit DLLs, and a load from it has to find the 32-bit one all the same.
+  // Where the system has the flags the answer is its own and is printed;
+  // where winwrap makes the search it has to load.
+  void TestLoadLibraryWithRedirectionOff(const wchar_t* kName) {
+    using DisableFn        = BOOL(WINAPI*)(PVOID*);
+    using RevertFn         = BOOL(WINAPI*)(PVOID);
+    const HMODULE kernel32 = ::GetModuleHandleW(L"kernel32.dll");
+    const auto disable     = reinterpret_cast<DisableFn>(
+        reinterpret_cast<void*>(::GetProcAddress(kernel32, "Wow64DisableWow64FsRedirection")));
+    const auto revert = reinterpret_cast<RevertFn>(
+        reinterpret_cast<void*>(::GetProcAddress(kernel32, "Wow64RevertWow64FsRedirection")));
+    PVOID previous = nullptr;
+    if (disable && revert && disable(&previous)) {
+      ::SetLastError(0);
+      const HMODULE module = ::LoadLibraryExW(kName, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+      const DWORD error    = ::GetLastError();
+      // Whether the thread's setting was left as it was found: disabling
+      // again hands back the setting in force, which is "disabled". Each
+      // disable is then undone with what it handed back, last first. Undoing
+      // only the outer one was seen to leave Windows 7's 32-bit loader
+      // answering later loads differently.
+      PVOID during     = nullptr;
+      const bool asked = disable(&during) != FALSE;
+      if (asked) {
+        revert(during);
+      }
+      revert(previous);
+      if (SystemHas(L"kernel32.dll", "AddDllDirectory")) {
+        std::wcout << L"    with file redirection off the system "
+                   << (module ? L"loads it" : L"does not load it") << L", error " << error
+                   << std::endl;
+      } else {
+        CHECK(module != nullptr,
+              L"with file redirection off, LOAD_LIBRARY_SEARCH_SYSTEM32 failed with " << error);
+        CHECK(asked && during != nullptr,
+              L"the load left file redirection switched back on for the thread");
+      }
+      if (module) {
+        ::FreeLibrary(module);
+      }
+    } else {
+      std::wcout << L"    file redirection cannot be switched off here; not tried" << std::endl;
+    }
+  }
+
   void TestLoadLibraryFlags() {
     std::wcout << L"  LoadLibraryExW with the newer flags" << std::endl;
 
@@ -4314,47 +4398,6 @@ namespace {
       }
     }
 
-    // A thread that has switched file redirection off, which only a 32-bit
-    // program on a 64-bit Windows can do. The system directory then leads to
-    // 64-bit DLLs, and a load from it has to find the 32-bit one all the same.
-    // Where the system has the flags the answer is its own and is printed;
-    // where winwrap makes the search it has to load.
-    {
-      using DisableFn        = BOOL(WINAPI*)(PVOID*);
-      using RevertFn         = BOOL(WINAPI*)(PVOID);
-      const HMODULE kernel32 = ::GetModuleHandleW(L"kernel32.dll");
-      const auto disable     = reinterpret_cast<DisableFn>(
-          reinterpret_cast<void*>(::GetProcAddress(kernel32, "Wow64DisableWow64FsRedirection")));
-      const auto revert = reinterpret_cast<RevertFn>(
-          reinterpret_cast<void*>(::GetProcAddress(kernel32, "Wow64RevertWow64FsRedirection")));
-      PVOID previous = nullptr;
-      if (disable && revert && disable(&previous)) {
-        ::SetLastError(0);
-        const HMODULE module = ::LoadLibraryExW(kName, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        const DWORD error    = ::GetLastError();
-        // Whether the thread's setting was left as it was found: disabling
-        // again hands back the setting in force, which is "disabled".
-        PVOID during     = nullptr;
-        const bool asked = disable(&during) != FALSE;
-        revert(previous);
-        if (SystemHas(L"kernel32.dll", "AddDllDirectory")) {
-          std::wcout << L"    with file redirection off the system "
-                     << (module ? L"loads it" : L"does not load it") << L", error " << error
-                     << std::endl;
-        } else {
-          CHECK(module != nullptr,
-                L"with file redirection off, LOAD_LIBRARY_SEARCH_SYSTEM32 failed with " << error);
-          CHECK(asked && during != nullptr,
-                L"the load left file redirection switched back on for the thread");
-        }
-        if (module) {
-          ::FreeLibrary(module);
-        }
-      } else {
-        std::wcout << L"    file redirection cannot be switched off here; not tried" << std::endl;
-      }
-    }
-
     // A way of using the flags that a Windows which has them refuses. It has
     // to be refused everywhere, and with that error: retried without the
     // flag it would load, by the standard search, what was asked for
@@ -4415,6 +4458,7 @@ namespace {
     if (temp_length == 0 || temp_length >= MAX_PATH || old_length == 0 || old_length >= MAX_PATH) {
       std::wcout << L"    no temporary or current directory; the planted DLL is not tried"
                  << std::endl;
+      TestLoadLibraryWithRedirectionOff(kName);
       return;
     }
     const wchar_t* const kPlanted = L"winwrap-planted-library.dll";
@@ -4443,6 +4487,13 @@ namespace {
         CHECK(module == nullptr && error == ERROR_MOD_NOT_FOUND,
               test.what << L" found a DLL in the current directory: " << module << L", error "
                         << error);
+        // The same call is made again further down, after a user directory
+        // has been set and taken back, and Windows 7 was seen to answer it
+        // differently there. Both answers are printed so they can be compared.
+        if (test.flags == LOAD_LIBRARY_SEARCH_USER_DIRS) {
+          std::wcout << L"    LOAD_LIBRARY_SEARCH_USER_DIRS before any user directory is set: "
+                     << L"error " << error << std::endl;
+        }
         if (module) {
           ::FreeLibrary(module);
         }
@@ -4492,14 +4543,27 @@ namespace {
             ::FreeLibrary(module);
           }
         }
-        // And once it is taken back there is no user directory to search.
+        // And once it is taken back there is no user directory to search, and
+        // the DLL must not be found. With which error is the system's to say
+        // where it has the flags, and it does not always say the same:
+        // Windows 10 answers "not found", as it does for the same call made
+        // before any directory was set, and Windows 7 with KB2533623 answers
+        // "invalid parameter" once a directory has been set and taken back.
+        // winwrap's own search says "not found".
         ::SetDllDirectoryW(nullptr);
         ::SetLastError(0);
         const HMODULE module = ::LoadLibraryExW(kPlanted, nullptr, LOAD_LIBRARY_SEARCH_USER_DIRS);
         const DWORD error    = ::GetLastError();
-        CHECK(module == nullptr && error == ERROR_MOD_NOT_FOUND,
-              L"LOAD_LIBRARY_SEARCH_USER_DIRS with no user directory gave " << module << L", error "
-                                                                            << error);
+        if (SystemHas(L"kernel32.dll", "AddDllDirectory")) {
+          CHECK(module == nullptr,
+                L"LOAD_LIBRARY_SEARCH_USER_DIRS with no user directory loaded " << module);
+          std::wcout << L"    LOAD_LIBRARY_SEARCH_USER_DIRS once the user directory is taken back: "
+                     << L"the system's error " << error << std::endl;
+        } else {
+          CHECK(module == nullptr && error == ERROR_MOD_NOT_FOUND,
+                L"LOAD_LIBRARY_SEARCH_USER_DIRS with no user directory gave "
+                    << module << L", error " << error);
+        }
         if (module) {
           ::FreeLibrary(module);
         }
@@ -4508,6 +4572,8 @@ namespace {
     ::SetCurrentDirectoryW(old_dir);
     ::DeleteFileW(planted.c_str());
     ::RemoveDirectoryW(plant_dir.c_str());
+
+    TestLoadLibraryWithRedirectionOff(kName);
   }
 
   void TestDwm() {
@@ -4663,11 +4729,39 @@ int wmain(int argc, WCHAR* argv[]) {
   // rather than asserted: the right answer differs per machine, and a test run
   // whose results depend on the OS should say which one it was.
   const uint32_t nt = GetRealNTVersion();
-  std::wcout << L"Real NT version " << Hex(nt);
+  // As the version is spoken, 6.1 and not 0x0601: the value is a _WIN32_WINNT
+  // one, the major number in the high byte and the minor in the low.
+  std::wcout << L"Real NT version ";
   if (nt == 0) {
-    std::wcout << L" (could not be determined)";
+    std::wcout << L"could not be determined";
+  } else {
+    std::wcout << (nt >> 8) << L"." << (nt & 0xFF);
   }
   std::wcout << std::endl;
+
+  // What kind of process this is, since the same source is built both ways
+  // and a 32-bit build behaves differently on a 64-bit Windows: its system
+  // directory is redirected, and some of the tests below only run there.
+  if (sizeof(void*) == 8) {
+    std::wcout << L"x64 binary" << std::endl;
+  } else {
+    // IsWow64Process is from XP SP2, so it is looked for. Without it this is
+    // a 32-bit Windows: nothing older has a 64-bit edition to be a guest on.
+    using IsWow64ProcessFn = BOOL(WINAPI*)(HANDLE, PBOOL);
+    const auto is_wow64_fn = reinterpret_cast<IsWow64ProcessFn>(reinterpret_cast<void*>(
+        ::GetProcAddress(::GetModuleHandleW(L"kernel32.dll"), "IsWow64Process")));
+    BOOL under_wow64       = FALSE;
+    const bool wow64_known = !is_wow64_fn || is_wow64_fn(::GetCurrentProcess(), &under_wow64);
+    std::wcout << L"x86 binary, ";
+    if (!wow64_known) {
+      std::wcout << L"WoW64 could not be determined (error " << ::GetLastError() << L")";
+    } else if (under_wow64) {
+      std::wcout << L"running under WoW64";
+    } else {
+      std::wcout << L"32 bit";
+    }
+    std::wcout << std::endl;
+  }
 
   const char* wine_version = nullptr;
   if (IsRunningOnWine(&wine_version)) {

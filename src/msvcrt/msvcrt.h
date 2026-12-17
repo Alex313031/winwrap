@@ -296,7 +296,8 @@ namespace winwrap {
   } // namespace crt_fallback
 } // namespace winwrap
 #else
-// _CRT_SECURE_CPP_OVERLOAD_STANDARD_NAMES
+ // define _CRT_SECURE_CPP_OVERLOAD_STANDARD_NAMES to make windows headers automatically
+ // use the "safe" variants of functions.
 #endif // defined(WINWRAP_CRT_THUNKS)
 
 #endif // WINWRAP_MSVCRT_MSVCRT_H_
