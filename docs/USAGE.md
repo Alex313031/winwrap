@@ -262,6 +262,7 @@ supplies (in its own right, rather than as stand-ins for Win32):
 | Function | Description |
 |----------|-------------|
 | `GetRealNTVersion(uint32_t* dBuildNumber = nullptr)` | The host's real NT version from `RtlGetNtVersionNumbers`, in the form `_WIN32_WINNT` takes — `0x0501` on XP. Unaffected by the manifest-based lying `GetVersionEx` does from Windows 8 on. Compare with `>=`, so an unknown version reads as older. Optionally also gives the build number, e.g. `2600` |
+| `GetRealServicePack()` | The service pack the host really has, as a `uint32_t` packed like the version: `0x0300` on XP SP3, so the number alone is the value `>> 8`. Read from the system's own record, so a compatibility mode does not change it. `0x0000` means none, both for a system with no service pack installed (RTM) and for Windows 8 and later, which have no service packs at all; use it in tandem with `GetRealNTVersion` to tell the two apart |
 | `IsRunningOnWine(const char** out = nullptr)` | Whether this is Wine, optionally with its version string. The pointer is into ntdll's own data and needs no freeing |
 | `GetWinWrapVersion(unsigned* major, unsigned* minor, unsigned* build)` | Which winwrap this is. Returns the version as a string, e.g. `L"0.3.8"`; every out parameter is optional, so pass three `nullptr`s to use the return value alone |
 

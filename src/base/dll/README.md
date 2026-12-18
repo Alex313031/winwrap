@@ -37,7 +37,7 @@ for a Win32 one, so there is nothing to alias:
 | Export | For |
 |---|---|
 | `DllGetVersion` | The usual shell convention for asking a DLL its version. |
-| `GetRealNTVersion`, `GetWinWrapVersion`, `IsRunningOnWine` | The public API in `src/public/winwrap.h`. |
+| `GetRealNTVersion`, `GetRealServicePack`, `GetWinWrapVersion`, `IsRunningOnWine` | The public API in `src/public/winwrap.h`. |
 | `winwrap_RegGetValueFallbackW`, `winwrap_TaskDialogIndirectFallback` | The unit test. Each shim hands over to the system's function wherever it exists, so the fallback is otherwise unreachable on any Windows it can be compared on. |
 
 The table is sorted by exported name, which is why those six sit among the
@@ -108,9 +108,10 @@ and `GNUmakefile` uses it in two steps:
    export name in the DLL.
 
 The byte counts come from the `WINWRAP_REDIRECT(Name, bytes)` lines in
-`src/base/static_redirects.cc`, and for the six own exports from
+`src/base/static_redirects.cc`, and for the seven own exports from
 `OWN_EXPORTS` in the generator. A `__cdecl` function carries no suffix, which
-is why `GetRealNTVersion`, `GetWinWrapVersion` and `IsRunningOnWine` appear
+is why `GetRealNTVersion`, `GetRealServicePack`, `GetWinWrapVersion`
+and `IsRunningOnWine` appear
 bare in both files.
 
 Both generated files are checked in, so the build needs no Python.

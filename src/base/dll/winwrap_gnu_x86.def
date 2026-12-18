@@ -104,6 +104,7 @@ EXPORTS
     GetNumberFormatEx@24 = ww_GetNumberFormatEx@24
     GetQueuedCompletionStatusEx@24 = ww_GetQueuedCompletionStatusEx@24
     GetRealNTVersion
+    GetRealServicePack
     GetSystemTimePreciseAsFileTime@4 = ww_GetSystemTimePreciseAsFileTime@4
     GetThemeTransitionDuration@24 = ww_GetThemeTransitionDuration@24
     GetThreadId@4 = ww_GetThreadId@4

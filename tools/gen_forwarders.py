@@ -275,6 +275,7 @@ def generate_plain_x64(entries):
 OWN_EXPORTS = {
     'DllGetVersion': 4,
     'GetRealNTVersion': None,
+    'GetRealServicePack': None,
     'GetWinWrapVersion': None,
     'IsRunningOnWine': None,
     'winwrap_RegGetValueFallbackW': 28,

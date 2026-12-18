@@ -16,6 +16,11 @@
 
 namespace {
 
+  // No service pack has had a higher number than NT 4.0's last.
+  constexpr uint32_t kHighestServicePack = 6;
+  // What QueryRealServicePack answers when it cannot find out.
+  constexpr uint32_t kUnknownServicePack = 0xFFFFFFFFu;
+
   // _WIN32_WINNT packs the two numbers one byte each: 5.1 is 0x0501.
   inline constexpr uint32_t Pack(ULONG major, ULONG minor) {
     return ((major & 0xFF) << 8) | (minor & 0xFF);
@@ -73,6 +78,52 @@ namespace {
     return 0;
   }
 
+  // A service pack packed the way Pack does a version, and the way the system
+  // keeps it: Service Pack 3 is 0x0300. The low byte is a minor number that
+  // no released service pack has used.
+  inline constexpr uint32_t PackServicePack(ULONG major, ULONG minor) {
+    return ((major & 0xFF) << 8) | (minor & 0xFF);
+  }
+
+  // The service pack the system says it has, packed, or kUnknownServicePack
+  // when it cannot be found out. Only asked for a Windows that has service
+  // packs.
+  //
+  // The registry first, for the reason RtlGetNtVersionNumbers comes first
+  // above: the compatibility tab's choices name a service pack ("Windows XP
+  // (Service Pack 2)") and the version functions then answer with that one.
+  // CSDVersion is the system's own record, in the packed form already:
+  // 0x0300 is Service Pack 3, and 0 is none. RtlGetVersion after it, for a
+  // system where the value cannot be read.
+  uint32_t QueryRealServicePack() {
+    HKEY key = nullptr;
+    if (::RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Control\\Windows", 0,
+                        KEY_QUERY_VALUE, &key) == ERROR_SUCCESS) {
+      DWORD type = 0, value = 0, size = sizeof(value);
+      const LSTATUS status = ::RegQueryValueExW(key, L"CSDVersion", nullptr, &type,
+                                                reinterpret_cast<LPBYTE>(&value), &size);
+      ::RegCloseKey(key);
+      if (status == ERROR_SUCCESS && type == REG_DWORD && size == sizeof(value)) {
+        if (((value >> 8) & 0xFF) <= kHighestServicePack) {
+          return PackServicePack((value >> 8) & 0xFF, value & 0xFF);
+        }
+      }
+    }
+
+    typedef LONG(NTAPI * RtlGetVersion_t)(PRTL_OSVERSIONINFOW);
+    const auto pget_version =
+        WW_TRYFUNC_AS(RtlGetVersion_t, ::winwrap::Module::hNtDll, "RtlGetVersion");
+    if (pget_version != nullptr) {
+      RTL_OSVERSIONINFOEXW info = {};
+      info.dwOSVersionInfoSize  = sizeof(info);
+      if (pget_version(reinterpret_cast<PRTL_OSVERSIONINFOW>(&info)) == STATUS_SUCCESS &&
+          info.wServicePackMajor <= kHighestServicePack) {
+        return PackServicePack(info.wServicePackMajor, info.wServicePackMinor);
+      }
+    }
+    return kUnknownServicePack;
+  }
+
 } // namespace
 
 extern "C" {
@@ -101,6 +152,30 @@ uint32_t GetRealNTVersion(uint32_t* dBuildNumber) {
     *dBuildNumber = cached_build.load(std::memory_order_relaxed);
   }
   return version;
+}
+
+uint32_t GetRealServicePack() {
+  // Cached like the version, and for the same reason.
+  static std::atomic<uint32_t> cached{kUnknownServicePack};
+  uint32_t service_pack = cached.load(std::memory_order_relaxed);
+  if (service_pack == kUnknownServicePack) {
+    // Windows 8 and later have no service packs, which reads here just as
+    // having none installed does.
+    if (GetRealNTVersion() >= kWindows8) {
+      service_pack = 0;
+    } else {
+      const DWORD entry_error = ::GetLastError();
+      service_pack            = QueryRealServicePack();
+      ::SetLastError(entry_error);
+      // Not found out: none, which like a version of 0 reads as older than
+      // whatever is being asked about. Not cached, so it is asked again.
+      if (service_pack == kUnknownServicePack) {
+        return 0;
+      }
+    }
+    cached.store(service_pack, std::memory_order_relaxed);
+  }
+  return service_pack;
 }
 
 bool IsRunningOnWine(const char** outWineVer) {

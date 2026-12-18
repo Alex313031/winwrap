@@ -2181,6 +2181,20 @@ namespace {
     GetRealNTVersion(&nt_build_again);
     CHECK(nt_build_again == nt_build, L"the build differs between two calls");
 
+    std::wcout << L"  GetRealServicePack" << std::endl;
+
+    // Packed as the version is: 0x0300 is Service Pack 3. Windows 8 and later
+    // have no service packs, which is 0 as having none installed is; before
+    // that the number is in the high byte, and none has gone past 6.
+    const uint32_t service_pack = GetRealServicePack();
+    if (nt >= 0x0602) {
+      CHECK(service_pack == 0, L"a Windows with no service packs gave " << Hex(service_pack));
+    } else {
+      CHECK((service_pack & ~0xFFFFu) == 0 && (service_pack >> 8) <= 6,
+            L"service pack " << Hex(service_pack) << L" is no service pack's number");
+    }
+    CHECK(GetRealServicePack() == service_pack, L"the service pack differs between two calls");
+
     // Which form of winwrap this is linked against, and -- more usefully --
     // that the two ways of knowing agree. WINWRAP_DLL is what the build said
     // at compile time; winwrap.dll being in the process is what is actually
@@ -4758,6 +4772,10 @@ int wmain(int argc, WCHAR* argv[]) {
     std::wcout << L"could not be determined";
   } else {
     std::wcout << (nt >> 8) << L"." << (nt & 0xFF) << L"." << nt_build;
+    const uint32_t service_pack = GetRealServicePack();
+    if (service_pack != 0) {
+      std::wcout << L" Service Pack " << (service_pack >> 8);
+    }
   }
   std::wcout << std::endl;
 

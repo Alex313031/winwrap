@@ -47,6 +47,22 @@ extern "C" {
 // _WIN32_WINNT. Written on every call, and 0 whenever the return value is 0.
 uint32_t GetRealNTVersion(uint32_t* dBuildNumber = nullptr);
 
+// Gets the service pack the host system really has, packed the way the
+// version is: the number in the high byte and a minor number, which no
+// released service pack has used, in the low. So XP with Service Pack 3 gives
+// 0x0300, and the number alone is the value shifted right by 8. Like
+// GetRealNTVersion, this is the system's own answer and not the one a
+// compatibility mode gives.
+//
+// Returns 0 when there is none, which is true of two different kinds of
+// system: one that has had no service pack installed (an RTM release), and
+// Windows 8 or later, which have no service packs at all. Use it in tandem
+// with GetRealNTVersion to tell them apart -- a version below 0x0602 is a
+// Windows that has service packs.
+// Also returns 0 if the service pack cannot be determined, for the same reason
+// GetRealNTVersion returns 0.
+uint32_t GetRealServicePack();
+
 // Gets if program is running on Wine, with optional string to get version.
 //
 // The string is const char* rather than std::string so that this header costs

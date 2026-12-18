@@ -9,13 +9,14 @@
 ; and the SRWLOCK family to winwrap.dll with no remaining kernel32 import for
 ; any of them.
 ;
-; Sorted by exported name, which is why the five that are winwrap's own API
+; Sorted by exported name, which is why the ones that are winwrap's own API
 ; rather than stand-ins for a Win32 function -- DllGetVersion,
-; GetRealNTVersion, IsRunningOnWine, winwrap_RegGetValueFallbackW,
-; winwrap_TaskDialogIndirectFallback -- sit among the aliases instead of
+; GetRealNTVersion, GetRealServicePack, IsRunningOnWine,
+; winwrap_RegGetValueFallbackW, winwrap_TaskDialogIndirectFallback -- sit
+; among the aliases instead of
 ; together. They are exported under their own names, with nothing to alias.
 ;
-; The fourth is here for the unit test. ww_RegGetValueW hands over to
+; winwrap_RegGetValueFallbackW is here for the unit test. ww_RegGetValueW hands over to
 ; advapi32 on every OS that has RegGetValueW, so the XP code path is otherwise
 ; unreachable anywhere it can be compared against the real function. Exporting
 ; it is what lets the shared-form test link; compiling the comparison for the
@@ -81,6 +82,7 @@ EXPORTS
     GetNumberFormatEx = ww_GetNumberFormatEx
     GetQueuedCompletionStatusEx = ww_GetQueuedCompletionStatusEx
     GetRealNTVersion
+    GetRealServicePack
     GetSystemTimePreciseAsFileTime = ww_GetSystemTimePreciseAsFileTime
     GetThreadId = ww_GetThreadId
     GetThemeTransitionDuration = ww_GetThemeTransitionDuration
