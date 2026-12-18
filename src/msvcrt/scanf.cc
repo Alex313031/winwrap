@@ -26,10 +26,13 @@
 
 #if defined(WINWRAP_CRT_THUNKS)
 
+ #include <ctype.h>
+ #include <limits.h> // MB_LEN_MAX
  #include <stdio.h>
  #include <stdlib.h>
  #include <string.h>
  #include <wchar.h>
+ #include <wctype.h>
 
  #include "dispatch.h"
 
@@ -49,6 +52,25 @@ namespace {
   }
   int ScanStream(FILE* stream, const wchar_t* piece, void* first, void* second, void* third) {
     return ::__ms_fwscanf(stream, piece, first, second, third);
+  }
+
+  // Whether a word being read from a stream has ended: nothing follows, or
+  // white space does. The character looked at is put back.
+  bool NextEndsWord(FILE* stream, char) {
+    const int next = getc(stream);
+    if (next == EOF) {
+      return true;
+    }
+    ungetc(next, stream);
+    return isspace(next) != 0;
+  }
+  bool NextEndsWord(FILE* stream, wchar_t) {
+    const wint_t next = getwc(stream);
+    if (next == WEOF) {
+      return true;
+    }
+    ungetwc(next, stream);
+    return iswspace(next) != 0;
   }
 
   // Where the input comes from: a stream, or a string that is stepped along
@@ -413,20 +435,102 @@ namespace {
       // `size` long is one that the caller's buffer, which needs a
       // terminator too, cannot hold.
       const size_t limit = width != 0 && width < size ? width : size;
-      void* const held   = malloc((limit + 1) * unit);
-      if (held == nullptr) {
-        errno    = ENOMEM;
-        finished = false;
-        break;
-      }
-      // Not measured: the length of what was stored says as much.
-      emit(limit, false);
-      const int result = run(held);
-      if (result != 1) {
-        free(held);
-        input_ended = result == EOF;
-        finished    = false;
-        break;
+      // The size is the caller's word for its buffer, and a caller that does
+      // not know says something enormous. No word is longer than the text
+      // there is left to read, so with a string to read from that is all the
+      // room that is asked for, and the width the runtime is given: one that
+      // the rest of the input cannot fill reads exactly as a larger one
+      // does. A wide character can become several narrow ones, hence the
+      // factor. `limit` stays what is compared with below. Not looked at for
+      // an ordinary size, to save measuring the input for every word. A
+      // stream has no length to measure, and is read a part at a time
+      // instead, below.
+      constexpr size_t kOrdinarySize = 1024;
+      const size_t narrowing         = !wide && sizeof(Char) > 1 ? MB_LEN_MAX : 1;
+      size_t room                    = limit;
+      void* held                     = nullptr;
+      if (input.stream != nullptr && limit > kOrdinarySize) {
+        // A part of the word at a time, each with a width the part's buffer
+        // is sure to hold, until the word has ended or `limit` characters of
+        // it have been read. Whether it has ended is asked of the stream
+        // after each part. For a %s, the next character: the end of the
+        // input or white space ends the word, and anything else is the next
+        // part's first character, so the white space a %s skips before a
+        // word is never skipped in the middle of one. A set skips nothing,
+        // and is simply asked again: what does not match is left unread.
+        const size_t part_size = (kOrdinarySize * narrowing + 1) * unit;
+        void* const part       = malloc(part_size);
+        size_t held_units = 0, capacity = 0;
+        size_t left = limit;
+        bool failed = part == nullptr;
+        if (failed) {
+          errno = ENOMEM;
+        }
+        for (bool first = true; !failed; first = false) {
+          emit(left < kOrdinarySize ? left : kOrdinarySize, true);
+          const int result = run(part);
+          if (result != 1) {
+            if (first) {
+              input_ended = result == EOF;
+              failed      = true;
+            }
+            break;
+          }
+          const size_t stored = wide ? wcslen(static_cast<const wchar_t*>(part))
+                                     : strlen(static_cast<const char*>(part));
+          if (held_units + stored + 1 > capacity) {
+            capacity         = (held_units + stored + 1) * 2;
+            void* const more = realloc(held, capacity * unit);
+            if (more == nullptr) {
+              errno  = ENOMEM;
+              failed = true;
+              break;
+            }
+            held = more;
+          }
+          memcpy(static_cast<char*>(held) + held_units * unit, part, (stored + 1) * unit);
+          held_units += stored;
+          const size_t taken = token_length > 0 ? static_cast<size_t>(token_length) : stored;
+          left               = taken < left ? left - taken : 0;
+          if (left == 0 || (kind != '[' && NextEndsWord(input.stream, Char()))) {
+            break;
+          }
+        }
+        free(part);
+        if (failed) {
+          free(held);
+          finished = false;
+          break;
+        }
+      } else {
+        if (input.stream == nullptr && limit > kOrdinarySize) {
+          size_t left = 0;
+          while (input.text[left] != 0) {
+            ++left;
+          }
+          left *= narrowing;
+          if (left < kOrdinarySize) {
+            left = kOrdinarySize;
+          }
+          if (left < room) {
+            room = left;
+          }
+        }
+        held = malloc((room + 1) * unit);
+        if (held == nullptr) {
+          errno    = ENOMEM;
+          finished = false;
+          break;
+        }
+        // Not measured: the length of what was stored says as much.
+        emit(room, false);
+        const int result = run(held);
+        if (result != 1) {
+          free(held);
+          input_ended = result == EOF;
+          finished    = false;
+          break;
+        }
       }
       const size_t held_length =
           wide ? wcslen(static_cast<const wchar_t*>(held)) : strlen(static_cast<const char*>(held));
