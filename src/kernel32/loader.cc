@@ -137,6 +137,12 @@ namespace {
   using LdrLoadDllFn            = LONG(NTAPI*)(PCWSTR, PULONG, PUNICODE_STRING, HMODULE*);
   using RtlNtStatusToDosErrorFn = ULONG(NTAPI*)(LONG);
   using GetDllDirectoryFn       = DWORD(WINAPI*)(DWORD, LPWSTR);
+  // Both from XP, and so looked for like anything else a Windows might not
+  // have: imported by name they would keep winwrap from loading on one
+  // without them.
+  using GetModuleHandleExFn = BOOL(WINAPI*)(DWORD, LPCWSTR, HMODULE*);
+  using FindActCtxStringFn =
+      BOOL(WINAPI*)(DWORD, const GUID*, ULONG, LPCWSTR, ACTCTX_SECTION_KEYED_DATA*);
 
   // Whether a name carries any path at all. The loader searches for a name
   // only when it does not.
@@ -165,8 +171,14 @@ namespace {
   }
 
   // Whether the activation context in force -- the program's manifest, in
-  // practice -- redirects this DLL name to a side-by-side assembly.
+  // practice -- redirects this DLL name to a side-by-side assembly. Never,
+  // on a Windows from before activation contexts.
   bool IsRedirectedByManifest(const wchar_t* name) {
+    const auto find_string =
+        WW_TRYFUNC_AS(FindActCtxStringFn, ::winwrap::Module::hKernel32, "FindActCtxSectionStringW");
+    if (!find_string) {
+      return false;
+    }
     // The loader looks a name up with its default extension on, so the same
     // is done here.
     wchar_t with_extension[MAX_PATH] = {};
@@ -181,8 +193,34 @@ namespace {
     }
     ACTCTX_SECTION_KEYED_DATA found = {};
     found.cbSize                    = sizeof(found);
-    return ::FindActCtxSectionStringW(0, nullptr, ACTIVATION_CONTEXT_SECTION_DLL_REDIRECTION, name,
-                                      &found) != FALSE;
+    return find_string(0, nullptr, ACTIVATION_CONTEXT_SECTION_DLL_REDIRECTION, name, &found) !=
+           FALSE;
+  }
+
+  // A module of this name that the process already has, with the reference
+  // LoadLibrary would have taken on it, or null.
+  //
+  // GetModuleHandleExW does both at once. Where there is none, the handle is
+  // found without a reference and the reference is taken by loading the file
+  // the handle names, by its whole path: the loader answers that with the
+  // module it already has. If the module went away in between, the file is
+  // loaded afresh, which is still the module of that name.
+  HMODULE AlreadyLoaded(LoadFn system_fn, const wchar_t* name) {
+    if (const auto get_handle = WW_TRYFUNC_AS(GetModuleHandleExFn, ::winwrap::Module::hKernel32,
+                                              "GetModuleHandleExW")) {
+      HMODULE present = nullptr;
+      return get_handle(0, name, &present) ? present : nullptr;
+    }
+    const HMODULE present = ::GetModuleHandleW(name);
+    if (!present) {
+      return nullptr;
+    }
+    wchar_t path[MAX_PATH] = {};
+    const DWORD length     = ::GetModuleFileNameW(present, path, MAX_PATH);
+    if (length == 0 || length >= MAX_PATH) {
+      return nullptr;
+    }
+    return system_fn(path, nullptr, 0);
   }
 
   // `name` from `directory`, by its whole path.
@@ -431,8 +469,7 @@ namespace {
 
     // Already here. This takes the reference LoadLibrary would have.
     if ((flags & kNoCodeFlags) == 0) {
-      HMODULE present = nullptr;
-      if (::GetModuleHandleExW(0, name, &present) && present) {
+      if (const HMODULE present = AlreadyLoaded(system_fn, name)) {
         return present;
       }
     }
