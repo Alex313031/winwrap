@@ -15,6 +15,9 @@
 
 #if defined(WINWRAP_CRT_THUNKS)
 
+ #include <fcntl.h> // _O_TEXT
+ #include <io.h>    // _setmode
+
 // Older mingw-w64 headers declare qsort_s and leave bsearch_s out. Said again
 // here exactly as the newer ones say it, which is allowed where they do and
 // is the only declaration where they do not.
@@ -291,6 +294,56 @@ namespace {
       char text[8] = "#######";
       CHECK(format(text, 8, _TRUNCATE, "%s", "0123456789") == -1 && strcmp(text, "0123456") == 0,
             L"vsnprintf_s with _TRUNCATE gave \"" << text << L"\"");
+    }
+    {
+      const auto format = [](wchar_t* dest, size_t size, size_t count, const wchar_t* text, ...) {
+        va_list arguments;
+        va_start(arguments, text);
+        const int result = ::_vsnwprintf_s(dest, size, count, text, arguments);
+        va_end(arguments);
+        return result;
+      };
+      wchar_t text[8] = L"#######";
+      CHECK(format(text, 8, _TRUNCATE, L"%d-%s", 42, L"ok") == 5 && wcscmp(text, L"42-ok") == 0,
+            L"_vsnwprintf_s gave \"" << Printable(text) << L"\"");
+      CHECK(format(text, 8, _TRUNCATE, L"%s", L"0123456789") == -1 && wcscmp(text, L"0123456") == 0,
+            L"_vsnwprintf_s with _TRUNCATE gave \"" << Printable(text) << L"\"");
+      CHECK(format(text, 8, 3, L"%s", L"0123456789") == -1 && wcscmp(text, L"012") == 0,
+            L"_vsnwprintf_s with a count of 3 gave \"" << Printable(text) << L"\"");
+    }
+    {
+      // The two that write to standard output, which is where this test's own
+      // report goes. So what they are given comes to no characters at all:
+      // that the call is answered, and answers that it wrote nothing, is what
+      // there is to check without putting anything among the report.
+      const auto wide_print = [](const wchar_t* text, ...) {
+        va_list arguments;
+        va_start(arguments, text);
+        const int result = ::vwprintf_s(text, arguments);
+        va_end(arguments);
+        return result;
+      };
+      const auto narrow_print = [](const char* text, ...) {
+        va_list arguments;
+        va_start(arguments, text);
+        const int result = ::vprintf_s(text, arguments);
+        va_end(arguments);
+        return result;
+      };
+      std::wcout.flush();
+      fflush(stdout);
+      const int wide_written = wide_print(L"%s", L"");
+      CHECK(wide_written == 0, L"vwprintf_s of nothing returned " << wide_written);
+      // The report is written as Unicode, and the runtime refuses narrow
+      // output to a stream in that mode. Text mode for the one call.
+      const int descriptor = _fileno(stdout);
+      const int mode       = _setmode(descriptor, _O_TEXT);
+      const int written    = narrow_print("%s", "");
+      fflush(stdout);
+      if (mode != -1) {
+        _setmode(descriptor, mode);
+      }
+      CHECK(written == 0, L"vprintf_s of nothing returned " << written);
     }
     {
       CHECK(::_putenv_s("WW_TEST_VARIABLE", "value one") == 0, L"_putenv_s");
@@ -948,6 +1001,31 @@ namespace {
             L"_vsnprintf_s fallback: output of exactly the count");
       CHECK(format(nullptr, 0, 0, "%s", "x") == 0, L"_vsnprintf_s fallback: nothing to nowhere");
       CHECK(format(text, 8, 8, nullptr) == -1, L"_vsnprintf_s fallback: null format");
+    }
+    {
+      const auto format = [](wchar_t* dest, size_t size, size_t count, const wchar_t* text, ...) {
+        va_list arguments;
+        va_start(arguments, text);
+        const int result =
+            ::winwrap::crt_fallback::_vsnwprintf_s(dest, size, count, text, arguments);
+        va_end(arguments);
+        return result;
+      };
+      wchar_t text[8] = L"#######";
+      errno           = 0;
+      CHECK(format(text, 8, 8, L"%s", L"0123456789") == -1 && text[0] == 0 && errno == ERANGE,
+            L"_vsnwprintf_s fallback: output that does not fit should be -1, ERANGE and an empty "
+            L"buffer");
+      CHECK(format(text, 8, 7, L"%s", L"0123456789") == -1 && wcscmp(text, L"0123456") == 0,
+            L"_vsnwprintf_s fallback: a count of one less than the buffer cuts there");
+      CHECK(format(text, 8, _TRUNCATE, L"%s", L"0123456789") == -1 && wcscmp(text, L"0123456") == 0,
+            L"_vsnwprintf_s fallback: _TRUNCATE cuts at the buffer");
+      CHECK(format(text, 8, 8, L"%s", L"0123456") == 7 && wcscmp(text, L"0123456") == 0,
+            L"_vsnwprintf_s fallback: output that exactly fits");
+      CHECK(format(text, 8, 3, L"%s", L"012") == 3 && wcscmp(text, L"012") == 0,
+            L"_vsnwprintf_s fallback: output of exactly the count");
+      CHECK(format(nullptr, 0, 0, L"%s", L"x") == 0, L"_vsnwprintf_s fallback: nothing to nowhere");
+      CHECK(format(text, 8, 8, nullptr) == -1, L"_vsnwprintf_s fallback: null format");
     }
     {
       FILE* file = reinterpret_cast<FILE*>(1);
@@ -1728,6 +1806,149 @@ namespace {
             L"sscanf_s fallback: a buffer of no size");
     }
     {
+      // A size that says nothing about the buffer: a caller that does not
+      // know it. The word is read all the same, and what follows it too.
+      char word[16] = "###############";
+      int number = -1, count = -1;
+      CHECK(fallback::sscanf_s("hello 5", "%s %d%n", word, 0xFFFFFFFFu, &number, &count) == 2 &&
+                strcmp(word, "hello") == 0 && number == 5 && count == 7,
+            L"sscanf_s fallback: a size of 0xFFFFFFFF read \"" << word << L"\" and " << number);
+      memcpy(word, "###############", 16);
+      count = -1;
+      CHECK(fallback::sscanf_s("hello", "%s%n", word, 0x7FFFFFFFu, &count) == 1 &&
+                strcmp(word, "hello") == 0 && count == 5,
+            L"sscanf_s fallback: a size of 0x7FFFFFFF, and the count after it gave " << count);
+      memcpy(word, "###############", 16);
+      CHECK(fallback::sscanf_s("abc,def", "%[^,],%s", word, 0xFFFFFFFFu, word + 8, 8u) == 2 &&
+                strcmp(word, "abc") == 0 && strcmp(word + 8, "def") == 0,
+            L"sscanf_s fallback: a set with a size of 0xFFFFFFFF");
+      wchar_t wide[16];
+      for (wchar_t& c : wide) {
+        c = L'#';
+      }
+      CHECK(fallback::swscanf_s(L"wide 6", L"%s %d", wide, 0xFFFFFFFFu, &number) == 2 &&
+                wcscmp(wide, L"wide") == 0 && number == 6,
+            L"swscanf_s fallback: a size of 0xFFFFFFFF");
+      char narrow[16] = "###############";
+      CHECK(fallback::swscanf_s(L"narrow", L"%hs", narrow, 0xFFFFFFFFu) == 1 &&
+                strcmp(narrow, "narrow") == 0,
+            L"swscanf_s fallback: a narrow word with a size of 0xFFFFFFFF");
+    }
+    {
+      // The same from a stream, which cannot be measured first: a word of
+      // any length is read, a part at a time, and what follows it is where
+      // it should be. The lengths are either side of a part's.
+      wchar_t path[MAX_PATH] = {};
+      HANDLE made            = MakeTempFile(path, 0, 0);
+      if (made != INVALID_HANDLE_VALUE) {
+        ::CloseHandle(made);
+        constexpr size_t kLongest = 3000;
+        static char expected[kLongest + 1], word[kLongest + 8], second[kLongest + 8];
+        static wchar_t wide_word[kLongest + 8];
+        const auto write_file = [&](const char* before, size_t length, const char* after) {
+          for (size_t i = 0; i < length; ++i) {
+            expected[i] = static_cast<char>('a' + i % 26);
+          }
+          expected[length] = 0;
+          if (FILE* file = _wfopen(path, L"wb")) {
+            fputs(before, file);
+            fputs(expected, file);
+            fputs(after, file);
+            fclose(file);
+          }
+        };
+        for (const size_t length :
+             {size_t{5}, size_t{1023}, size_t{1024}, size_t{1025}, size_t{2048}, kLongest}) {
+          write_file("  ", length, " 5\n");
+          if (FILE* file = _wfopen(path, L"rb")) {
+            int number = -1;
+            memset(word, '#', sizeof(word));
+            const int got = fallback::fscanf_s(file, "%s %d", word, 0xFFFFFFFFu, &number);
+            CHECK(got == 2 && memcmp(word, expected, length + 1) == 0 && number == 5,
+                  L"fscanf_s fallback: a word of " << length << L" with a size of 0xFFFFFFFF gave "
+                                                   << got << L" and " << number);
+            fclose(file);
+          }
+          if (FILE* file = _wfopen(path, L"rb")) {
+            int number = -1;
+            memset(word, '#', sizeof(word));
+            const int got = fallback::fscanf_s(file, " %[a-z] %d", word, 0xFFFFFFFFu, &number);
+            CHECK(got == 2 && memcmp(word, expected, length + 1) == 0 && number == 5,
+                  L"fscanf_s fallback: a set of " << length << L" with a size of 0xFFFFFFFF gave "
+                                                  << got << L" and " << number);
+            fclose(file);
+          }
+          if (FILE* file = _wfopen(path, L"r")) {
+            // In text mode: a wide read of a binary stream takes the bytes in
+            // pairs.
+            int number = -1;
+            for (wchar_t& c : wide_word) {
+              c = L'#';
+            }
+            const int got = fallback::fwscanf_s(file, L"%s %d", wide_word, 0x7FFFFFFFu, &number);
+            bool same     = got == 2 && wide_word[length] == 0;
+            for (size_t i = 0; same && i < length; ++i) {
+              same = wide_word[i] == static_cast<wchar_t>(expected[i]);
+            }
+            CHECK(same && number == 5, L"fwscanf_s fallback: a word of "
+                                           << length << L" with a size of 0x7FFFFFFF gave " << got
+                                           << L" and " << number);
+            fclose(file);
+          }
+          if (FILE* file = _wfopen(path, L"r")) {
+            memset(word, '#', sizeof(word));
+            const int got = fallback::fwscanf_s(file, L"%hs", word, 0xFFFFFFFFu);
+            CHECK(got == 1 && memcmp(word, expected, length + 1) == 0,
+                  L"fwscanf_s fallback: a narrow word of " << length << L" gave " << got);
+            fclose(file);
+          }
+          // The word is the last thing in the file.
+          write_file("", length, "");
+          if (FILE* file = _wfopen(path, L"rb")) {
+            int number = -1;
+            memset(word, '#', sizeof(word));
+            const int got = fallback::fscanf_s(file, "%s %d", word, 0xFFFFFFFFu, &number);
+            CHECK(
+                got == 1 && memcmp(word, expected, length + 1) == 0 && number == -1,
+                L"fscanf_s fallback: a word of " << length << L" that ends the file gave " << got);
+            fclose(file);
+          }
+        }
+        // Two words with white space between are still two.
+        write_file("", 1024, " next\n");
+        if (FILE* file = _wfopen(path, L"rb")) {
+          memset(word, '#', sizeof(word));
+          memset(second, '#', sizeof(second));
+          const int got = fallback::fscanf_s(file, "%s%s", word, 0xFFFFFFFFu, second, 0xFFFFFFFFu);
+          CHECK(got == 2 && memcmp(word, expected, 1025) == 0 && strcmp(second, "next") == 0,
+                L"fscanf_s fallback: a word of a part's length ran into the next one, " << got);
+          fclose(file);
+        }
+        // A width larger than a part, and the rest left for the next read.
+        write_file("", kLongest, "");
+        if (FILE* file = _wfopen(path, L"rb")) {
+          memset(word, '#', sizeof(word));
+          memset(second, '#', sizeof(second));
+          const int got =
+              fallback::fscanf_s(file, "%1500s%s", word, 0xFFFFFFFFu, second, 0xFFFFFFFFu);
+          CHECK(got == 2 && strlen(word) == 1500 && memcmp(word, expected, 1500) == 0 &&
+                    strcmp(second, expected + 1500) == 0,
+                L"fscanf_s fallback: a width of 1500 stored " << strlen(word) << L" and gave "
+                                                              << got);
+          fclose(file);
+        }
+        // A size that is large and still too small.
+        if (FILE* file = _wfopen(path, L"rb")) {
+          memset(word, '#', sizeof(word));
+          const int got = fallback::fscanf_s(file, "%s", word, 2000u);
+          CHECK(got == 0 && word[0] == 0,
+                L"fscanf_s fallback: a word of 3000 into a size of 2000 gave " << got);
+          fclose(file);
+        }
+        ::DeleteFileW(path);
+      }
+    }
+    {
       // The other kind of character, in both directions, and the sizes of
       // numbers the runtime knows.
       wchar_t wide[8] = L"#######";
@@ -1889,6 +2110,30 @@ namespace {
                                << input << L"\" by \"" << format << L"\": msvcrt.dll gave " << real
                                << L", " << theirs[0] << L", " << theirs[1] << L", the fallback "
                                << mine << L", " << ours[0] << L", " << ours[1]);
+            } else {
+              ++g_failures;
+            }
+          }
+        }
+      }
+      // A word and how far the input was read: the end of the input straight
+      // after the word, after white space, and not reached at all.
+      for (const char* format :
+           {"%s%n", "%s %n", "%3s%n", "%3s %n", "%[a-z]%n", "%[a-z] %n", " %s %n", "%c %n"}) {
+        for (const char* input : {"abc", "abc ", "abc  x", "abcdef", " abc", "", " ", "a"}) {
+          char ours[16], theirs[16];
+          memset(ours, '#', sizeof(ours));
+          memset(theirs, '#', sizeof(theirs));
+          int our_count = -99, their_count = -99;
+          const int mine = fallback::sscanf_s(input, format, ours, 16u, &our_count);
+          const int real = real_scan(input, format, theirs, 16u, &their_count);
+          ++compared;
+          if (mine != real || our_count != their_count || memcmp(ours, theirs, sizeof(ours)) != 0) {
+            if (++different <= 5) {
+              CHECK(false, L"sscanf_s of \""
+                               << input << L"\" by \"" << format << L"\": msvcrt.dll gave " << real
+                               << L" and a count of " << their_count << L", the fallback " << mine
+                               << L" and " << our_count);
             } else {
               ++g_failures;
             }
