@@ -34,10 +34,11 @@ namespace {
        compatibility tab can still shim it, so it is only reached on
        2000, which has neither a compat tab nor RtlGetNtVersionNumbers by
        name (only by ordinal), and where it is therefore exact. */
-  uint32_t QueryRealNTVersion() {
+  uint32_t QueryRealNTVersion(uint32_t* out_build) {
+    *out_build = 0;
     // RtlGetNtVersionNumbers first, per the comment above: the only one that
-    // defeats both lies. Its build number carries flag bits in the top nibble,
-    // which is why only major and minor are read out of it.
+    // defeats both lies. Its build number carries flag bits in the top nibble
+    // (0xF0000A28 is a free build of 2600), which are masked off.
     typedef void(NTAPI * RtlGetNtVersionNumbers_t)(LPDWORD, LPDWORD, LPDWORD);
     const auto pversion_numbers = WW_TRYFUNC_AS(RtlGetNtVersionNumbers_t, ::winwrap::Module::hNtDll,
                                                 "RtlGetNtVersionNumbers");
@@ -47,6 +48,7 @@ namespace {
       DWORD build = 0;
       pversion_numbers(&major, &minor, &build);
       if (major != 0) {
+        *out_build = build & 0xFFFF;
         return Pack(major, minor);
       }
     }
@@ -60,6 +62,7 @@ namespace {
       RTL_OSVERSIONINFOW info  = {};
       info.dwOSVersionInfoSize = sizeof(info);
       if (pget_version(&info) == STATUS_SUCCESS && info.dwMajorVersion != 0) {
+        *out_build = info.dwBuildNumber;
         return Pack(info.dwMajorVersion, info.dwMinorVersion);
       }
     }
@@ -74,19 +77,28 @@ namespace {
 
 extern "C" {
 
-uint32_t GetRealNTVersion() {
+uint32_t GetRealNTVersion(uint32_t* dBuildNumber) {
   // Cached because the answer cannot change while the process runs, and this
   // is cheap enough to be called from a branch rather than hoisted. Same
   // benign race as the dispatch slots: two threads compute the same value.
+  // The build is stored before the version and read after it, so a thread that
+  // sees a version also sees its build.
   static std::atomic<uint32_t> cached{0};
-  uint32_t version = cached.load(std::memory_order_relaxed);
+  static std::atomic<uint32_t> cached_build{0};
+  uint32_t version = cached.load(std::memory_order_acquire);
   if (version == 0) {
     // A query must not disturb the caller's error state, the way resolving a
     // dispatch slot must not.
     const DWORD entry_error = ::GetLastError();
-    version                 = QueryRealNTVersion();
-    cached.store(version, std::memory_order_relaxed);
+    uint32_t build          = 0;
+    version                 = QueryRealNTVersion(&build);
+    cached_build.store(build, std::memory_order_relaxed);
+    cached.store(version, std::memory_order_release);
     ::SetLastError(entry_error);
+  }
+  // Optional: callers that only want the version pass nothing.
+  if (dBuildNumber != nullptr) {
+    *dBuildNumber = cached_build.load(std::memory_order_relaxed);
   }
   return version;
 }

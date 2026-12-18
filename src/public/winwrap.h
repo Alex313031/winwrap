@@ -41,7 +41,11 @@ extern "C" {
 // Returns 0 if the version cannot be determined, which no NT system should do.
 // Compare with >=, so that an unknown version reads as "older than whatever I
 // am asking about" and takes winwrap's own path, which is the safe direction.
-uint32_t GetRealNTVersion();
+//
+// dBuildNumber is optional, and receives the build number, e.g. 2600 on XP. It is
+// kept out of the return value so that the return value stays comparable with
+// _WIN32_WINNT. Written on every call, and 0 whenever the return value is 0.
+uint32_t GetRealNTVersion(uint32_t* dBuildNumber = nullptr);
 
 // Gets if program is running on Wine, with optional string to get version.
 //

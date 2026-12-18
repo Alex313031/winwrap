@@ -2161,6 +2161,26 @@ namespace {
     CHECK(GetWinWrapVersion(nullptr, nullptr, nullptr) != nullptr,
           L"the string is not returned when no numbers are asked for");
 
+    std::wcout << L"  GetRealNTVersion" << std::endl;
+
+    // Seeded with a value no build number is, so "wrote nothing" cannot pass.
+    constexpr uint32_t kUnsetBuild = 0xFFFFFFFFu;
+    uint32_t nt_build              = kUnsetBuild;
+    const uint32_t nt              = GetRealNTVersion(&nt_build);
+    CHECK(nt != 0, L"the NT version could not be determined");
+    CHECK(nt_build != kUnsetBuild, L"the build number was not written");
+    // The flag bits RtlGetNtVersionNumbers puts in the top nibble have to be
+    // gone, and no NT build number is anywhere near 16 bits wide.
+    CHECK((nt_build & ~0xFFFFu) == 0, L"build " << Hex(nt_build) << L" still carries flag bits");
+    CHECK((nt != 0) == (nt_build != 0),
+          L"version " << Hex(nt) << L" and build " << nt_build << L" disagree on being known");
+    // The out parameter is optional, and asking for it changes nothing else.
+    CHECK(GetRealNTVersion() == nt && GetRealNTVersion(nullptr) == nt,
+          L"the version differs when the build is not asked for");
+    uint32_t nt_build_again = kUnsetBuild;
+    GetRealNTVersion(&nt_build_again);
+    CHECK(nt_build_again == nt_build, L"the build differs between two calls");
+
     // Which form of winwrap this is linked against, and -- more usefully --
     // that the two ways of knowing agree. WINWRAP_DLL is what the build said
     // at compile time; winwrap.dll being in the process is what is actually
@@ -4728,14 +4748,16 @@ int wmain(int argc, WCHAR* argv[]) {
   // Which OS the dispatch in dispatch.h is actually deciding against. Printed
   // rather than asserted: the right answer differs per machine, and a test run
   // whose results depend on the OS should say which one it was.
-  const uint32_t nt = GetRealNTVersion();
-  // As the version is spoken, 6.1 and not 0x0601: the value is a _WIN32_WINNT
-  // one, the major number in the high byte and the minor in the low.
+  uint32_t nt_build = 0;
+  const uint32_t nt = GetRealNTVersion(&nt_build);
+  // As the version is spoken, 6.1.7601 and not 0x0601: the value is a
+  // _WIN32_WINNT one, the major number in the high byte and the minor in the
+  // low, and the build number follows.
   std::wcout << L"Real NT version ";
   if (nt == 0) {
     std::wcout << L"could not be determined";
   } else {
-    std::wcout << (nt >> 8) << L"." << (nt & 0xFF);
+    std::wcout << (nt >> 8) << L"." << (nt & 0xFF) << L"." << nt_build;
   }
   std::wcout << std::endl;
 

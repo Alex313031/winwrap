@@ -17,3 +17,4 @@ There are three functions here:
 
 `GetRealNTVersion()` - Returns the real Windows NT version from `ntdll.dll`, as a `uint32_t` (DWORD) in the same format that the Windows headers use,
                        i.e. `0x0501` for NT 5.1 (Windows XP). Returns 0 if the version cannot be determined, so compare with `>=`.
+                       Optionally also gives the build number (e.g. `2600`) through a pointer.
